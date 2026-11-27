@@ -52,4 +52,5 @@ test-results
 
 # Local-only docs (not for publishing)
 docs.md
+docs/team-split.md
 script.sh
