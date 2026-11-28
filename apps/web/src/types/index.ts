@@ -77,6 +77,74 @@ export interface WeeklyInterval {
   slotDurationMinutes: number | null;
 }
 
+export type BookingStatus =
+  | 'confirmed'
+  | 'arrived'
+  | 'in_session'
+  | 'completed'
+  | 'no_show'
+  | 'cancelled';
+
+export type AttendanceStatus = 'present' | 'late' | 'absent';
+
+export interface BookingRow {
+  id: string;
+  reference: string;
+  status: BookingStatus;
+  source: string;
+  bookingDate: string;
+  /** Clinic-local "HH:mm" */
+  startTime: string;
+  endTime: string;
+  doctor: { id: string; fullName: string; specialty: string } | null;
+  patient: { id: string; fullName: string; phone: string; email: string | null } | null;
+  visitNotes: string | null;
+  cancellationReason: string | null;
+  cancelledAt: string | null;
+  rescheduledFromId: string | null;
+  createdAt: string;
+}
+
+export interface BookingListResponse {
+  items: BookingRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  timezone: string;
+}
+
+/** One doctor on one day. `status` is null when there is no record and no rostered shift. */
+export interface AttendanceDay {
+  id: string | null;
+  doctorId: string;
+  doctor: { id: string; fullName: string };
+  date: string;
+  status: AttendanceStatus | null;
+  /** True when no record exists and the status was worked out from the weekly schedule. */
+  derived: boolean;
+  checkInAt: string | null;
+  checkOutAt: string | null;
+  checkInDistanceMeters: number | null;
+  checkOutDistanceMeters: number | null;
+  geofenceVerified: boolean;
+  isManualOverride: boolean;
+  overrideReason: string | null;
+}
+
+export interface AttendanceListResponse {
+  items: AttendanceDay[];
+  from: string;
+  to: string;
+  timezone: string;
+}
+
+export interface DoctorLoginStatus {
+  hasLogin: boolean;
+  email: string | null;
+  isActive: boolean;
+  lastLoginAt: string | null;
+}
+
 export type OverrideType = 'day_off' | 'custom_hours' | 'blocked_slot';
 
 export interface DateOverride {

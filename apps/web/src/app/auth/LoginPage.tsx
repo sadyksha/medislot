@@ -29,6 +29,8 @@ export function LoginPage() {
       const user = await login(email.trim(), password);
       if (user.role === 'super_admin') {
         navigate('/super-admin', { replace: true });
+      } else if (user.role === 'doctor') {
+        navigate('/doctor', { replace: true });
       } else {
         navigate('/admin/settings', { replace: true });
       }

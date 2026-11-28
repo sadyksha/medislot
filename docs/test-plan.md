@@ -72,8 +72,86 @@ criterion is marked with how it is verified:
 | X3 | Schedule and override writes lock the doctor row, so they serialize with booking transactions | Code review (`SchedulesService`, `findDoctor(lock)`) |
 | X4 | Typecheck, lint (for this slice), and build pass for API and web | Manual / CI (CI deferred) |
 
-## 6. Known gaps (not in this slice)
+## 6. Appointments: bookings management (staff)
 
-- Resolving affected bookings (reschedule or cancel) needs the Appointments module (owner: Urja, later slice). Until then, the admin contacts the patient directly, and the bookings stay confirmed.
-- Doctor login accounts (Doctor Portal) are not created here.
+Owner: Urja. Branch: `feature/attendance-and-bookings`. Covers `/api/admin/bookings` only. Automated tests are in `apps/api/src/modules/bookings/booking-rules.spec.ts` and `apps/api/test/bookings.e2e-spec.ts`.
+
+| # | Criterion | Verification |
+|---|-----------|--------------|
+| B1 | A day lists its bookings in time order, with doctor and patient details | Auto (e2e) |
+| B2 | With no date, the list defaults to today (clinic-local) | Auto (e2e) |
+| B3 | Results are paged (default 20, maximum 100) with a total | Auto (e2e) |
+| B4 | A range needs both `from` and `to`, cannot end before it starts, and cannot exceed 93 days (400) | Auto (unit + e2e) |
+| B5 | Search matches patient name, phone, or booking reference. `%` and `_` are plain text. | Auto (unit + e2e) |
+| B6 | A doctor user gets 403 on every `/admin/bookings` route | Auto (e2e) |
+| B7 | Progress is one step at a time: confirmed to arrived or no-show, arrived to in session or no-show, in session to completed. Other moves return 409. | Auto (unit + e2e) |
+| B8 | Cancelled cannot be set through the progress route (400). Cancel has its own route. | Auto (e2e) |
+| B9 | Cancelling a confirmed booking frees its slot for patients at once | Auto (e2e) |
+| B10 | Only a confirmed booking can be cancelled or rescheduled. Others return 409. | Auto (unit + e2e) |
+| B11 | Past bookings cannot be cancelled or rescheduled (409), and cannot be moved to a past date (400) | Auto (e2e) |
+| B12 | Reschedule keeps the same doctor. It cancels the old booking and creates a new one with a new reference, linked by `rescheduledFromId`. | Auto (e2e) |
+| B13 | If the new slot is taken, the reschedule returns 409 and the original booking stays confirmed (the transaction rolls back) | Auto (e2e) |
+| B14 | Rescheduling to the same date and time returns 400 | Auto (e2e) |
+| B15 | Every status change, cancel, and reschedule writes an `audit_logs` row | Auto (e2e) |
+| B16 | Another clinic's booking returns 404 on every route | Auto (e2e) |
+| B17 | The new booking never copies the old `idempotency_key` (it is unique) | Code review (`BookingsService.reschedule`) |
+
+Not in this slice: walk-in creation, the master calendar, and patient-side cancel and reschedule (Ramu, after OTP lookup). The staff screen at `/admin/bookings` is covered in section 9.
+
+## 7. Attendance: geolocation check-in and monitoring
+
+Owner: Urja. Branch: `feature/attendance-and-bookings`. Covers `/api/doctor/attendance` (Doctor Portal) and `/api/admin/attendance` (monitoring and overrides). Automated tests are in `apps/api/src/modules/attendance/attendance-rules.spec.ts` and `apps/api/test/attendance.e2e-spec.ts`.
+
+| # | Criterion | Verification |
+|---|-----------|--------------|
+| A1 | A doctor check-in or check-out is refused (403) when the browser location is outside the clinic radius. The refusal is audited. | Auto (e2e) |
+| A2 | The server recalculates the distance. It does not trust the browser's answer alone. | Auto (e2e) |
+| A3 | A point exactly on the radius counts as inside. A point just outside is refused. | Auto (unit + e2e) |
+| A4 | A check-in records the time, coordinates, distance, and `geofence_verified = true` | Auto (e2e) |
+| A5 | One check-in per doctor per day (409) | Auto (e2e) |
+| A6 | Check-out needs a check-in first (409), and only one check-out per day (409) | Auto (e2e) |
+| A7 | Check-in is `late` after the scheduled start plus 10 minutes, and `present` otherwise. No schedule means `present`. | Auto (unit) |
+| A8 | A past day the doctor was rostered for, with no record, shows `absent` (derived) | Auto (unit + e2e) |
+| A9 | Today and future days with no record show no status yet | Auto (unit + e2e) |
+| A10 | A day off (override) is not counted as absent | Code review (`buildDays`) |
+| A11 | A doctor login with no linked doctor profile is refused (403) | Auto (e2e) |
+| A12 | If the clinic has no location set up, check-in returns 409 with a clear message | Auto (e2e) |
+| A13 | Monitoring lists every doctor for each day, filterable by doctor. Ranges are at most 31 days. | Auto (unit + e2e) |
+| A14 | An override needs a reason of at least 3 characters (400), cannot be for a future date (400), and is audited with the previous status | Auto (e2e) |
+| A15 | Overrides are marked `is_manual_override` and show the reason | Auto (e2e) |
+| A16 | Another clinic's doctor returns 404 on monitoring and override | Auto (e2e) |
+| A17 | A doctor can see only their own history, with absences | Auto (e2e) |
+
+Known limitations: check-out after midnight is not linked to the previous day's check-in yet. The check-in is matched to the clinic-local date on which it was made.
+
+## 9. Doctor Portal: logins, portal, and staff screens
+
+Owner: Urja. Covers `/api/admin/doctors/:id/login`, `/api/doctor/bookings`, and the web screens `/admin/bookings`, `/admin/attendance`, `/admin/doctors/:id` (login card), and `/doctor`. Automated tests are in `apps/api/test/doctor-login.e2e-spec.ts` and `apps/api/test/bookings.e2e-spec.ts` (doctor portal block).
+
+| # | Criterion | Verification |
+|---|-----------|--------------|
+| P1 | An admin creates a login for a doctor with an initial password of 10 to 72 characters. The password is never returned or audited. | Auto (e2e) |
+| P2 | A doctor can have only one login (409). An email already in use is refused (409). | Auto (e2e) |
+| P3 | Another clinic's doctor returns 404 on every login route. A doctor user gets 403 on admin routes. | Auto (e2e) |
+| P4 | The new doctor can sign in, reaches `/api/doctor/bookings`, and sees only their own bookings for the day | Auto (e2e) |
+| P5 | Reset password: the old password fails and existing sessions are signed out (refresh tokens revoked) | Auto (e2e) |
+| P6 | Disable: sign-in is refused and refresh tokens are revoked. Enable restores sign-in. Setting the same state again writes no audit row. | Auto (e2e) |
+| P7 | A doctor progresses their own visit (arrived, in session, completed, no-show). The audit row records the doctor role. | Auto (e2e) |
+| P8 | A doctor cannot see or progress another doctor's booking (404). Cancel and reschedule are refused to a doctor (403). | Auto (e2e) |
+| P9 | A login with no linked profile is refused on the portal (403) | Auto (e2e) |
+| P10 | Doctor login card on the doctor page: create, generate a password, reset, disable and enable | Manual |
+| P11 | Doctor signs in and lands on `/doctor`. Staff are sent away from `/doctor`. | Manual |
+| P12 | Appointments screen: filter by date, doctor, status, and search. Progress a visit, cancel, and reschedule with the public slot list. | Manual |
+| P13 | Attendance screen: a day's list, the verified/not-verified location, and an override that needs a reason | Manual |
+| P14 | Doctor Portal check-in and check-out ask for the browser location. Outside the clinic radius, the server refuses with the distance. | Manual (needs a phone or laptop near the clinic, and location allowed) |
+
+Known limitation: sessions are JWTs. A disabled or reset login keeps its current access token until that token expires. Its refresh token is revoked at once, so it cannot be renewed. A per-request check against the database is not in this slice.
+
+## 8. Known gaps (not in this slice)
+
+- Patient-side reschedule and cancel (Ramu's OTP lookup) will reuse the staff endpoints above. The patient flow is not built yet.
+- Notifications for cancel and reschedule are not sent yet.
+- Cancelling a booking that already has an invoice is not blocked yet. This needs the invoices branch merged, and the rule should be agreed with Ramu.
+- The master calendar is not built yet.
+- Attendance tests for doctor logins still link the login to the profile directly in the database. The login API is covered in section 9.
 - The Overview page and the public booking page are not changed by this slice.

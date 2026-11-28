@@ -1,10 +1,17 @@
 import type {
+  AttendanceDay,
+  AttendanceListResponse,
+  AttendanceStatus,
   AuthUser,
+  BookingListResponse,
+  BookingRow,
+  BookingStatus,
   Clinic,
   ClinicStatus,
   ConflictingBooking,
   Department,
   DateOverride,
+  DoctorLoginStatus,
   DoctorProfile,
   OverrideType,
   WeeklyScheduleResponse,
@@ -177,6 +184,84 @@ export const schedulesApi = {
         `/admin/doctors/${doctorId}/date-overrides/${overrideId}`,
       )
       .then((r) => r.data),
+};
+
+// ---------- Doctor portal logins (clinic admin) ----------
+
+export const doctorLoginApi = {
+  get: (doctorId: string) =>
+    apiClient.get<DoctorLoginStatus>(`/admin/doctors/${doctorId}/login`).then((r) => r.data),
+  create: (doctorId: string, payload: { email: string; password: string }) =>
+    apiClient.post<DoctorLoginStatus>(`/admin/doctors/${doctorId}/login`, payload).then((r) => r.data),
+  resetPassword: (doctorId: string, password: string) =>
+    apiClient
+      .patch<DoctorLoginStatus>(`/admin/doctors/${doctorId}/login/password`, { password })
+      .then((r) => r.data),
+  setActive: (doctorId: string, isActive: boolean) =>
+    apiClient
+      .patch<DoctorLoginStatus>(`/admin/doctors/${doctorId}/login/status`, { isActive })
+      .then((r) => r.data),
+};
+
+// ---------- Appointments (clinic admin) ----------
+
+export interface BookingListFilters {
+  date?: string;
+  doctorId?: string;
+  status?: BookingStatus;
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export const bookingsApi = {
+  list: (filters: BookingListFilters) =>
+    apiClient
+      .get<BookingListResponse>('/admin/bookings', { params: filters })
+      .then((r) => r.data),
+  updateStatus: (id: string, status: BookingStatus) =>
+    apiClient.patch<BookingRow>(`/admin/bookings/${id}/status`, { status }).then((r) => r.data),
+  cancel: (id: string, reason: string) =>
+    apiClient.post<BookingRow>(`/admin/bookings/${id}/cancel`, { reason }).then((r) => r.data),
+  reschedule: (id: string, date: string, startTime: string) =>
+    apiClient
+      .post<BookingRow>(`/admin/bookings/${id}/reschedule`, { date, startTime })
+      .then((r) => r.data),
+};
+
+// ---------- Attendance (clinic admin) ----------
+
+export const attendanceApi = {
+  list: (date: string, doctorId?: string) =>
+    apiClient
+      .get<AttendanceListResponse>('/admin/attendance', {
+        params: { date, ...(doctorId ? { doctorId } : {}) },
+      })
+      .then((r) => r.data),
+  override: (payload: { doctorId: string; date: string; status: AttendanceStatus; reason: string }) =>
+    apiClient.post<AttendanceDay>('/admin/attendance', payload).then((r) => r.data),
+};
+
+// ---------- Doctor Portal (signed-in doctor) ----------
+
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
+export const doctorPortalApi = {
+  bookings: (date: string) =>
+    apiClient.get<BookingListResponse>('/doctor/bookings', { params: { date } }).then((r) => r.data),
+  progressBooking: (id: string, status: BookingStatus) =>
+    apiClient.patch<BookingRow>(`/doctor/bookings/${id}/status`, { status }).then((r) => r.data),
+  history: (from: string, to: string) =>
+    apiClient
+      .get<{ items: AttendanceDay[] }>('/doctor/attendance/me', { params: { from, to } })
+      .then((r) => r.data),
+  checkIn: (point: GeoPoint) =>
+    apiClient.post<AttendanceDay>('/doctor/attendance/check-in', point).then((r) => r.data),
+  checkOut: (point: GeoPoint) =>
+    apiClient.post<AttendanceDay>('/doctor/attendance/check-out', point).then((r) => r.data),
 };
 
 /** Returns the first human-readable message from an API error, or a fallback. */

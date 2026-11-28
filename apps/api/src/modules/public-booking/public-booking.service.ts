@@ -25,7 +25,7 @@ import { SlotsService } from '../slots/slots.service';
 import { CreatePublicBookingDto, DoctorsQueryDto, SlotsQueryDto } from './dto/public-booking.dto';
 
 /** Name of the generated-column unique index that enforces one active booking per slot. */
-const ACTIVE_SLOT_INDEX = 'UQ_bookings_active_slot';
+export const ACTIVE_SLOT_INDEX = 'UQ_bookings_active_slot';
 const REFERENCE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 @Injectable()
@@ -312,7 +312,7 @@ export function generateBookingReference(year: number): string {
   return `MS-${year}-${code}`;
 }
 
-function isDuplicateKeyError(err: unknown, keyName: string): boolean {
+export function isDuplicateKeyError(err: unknown, keyName: string): boolean {
   if (!(err instanceof QueryFailedError)) return false;
   const driverError = err.driverError as { code?: string; message?: string } | undefined;
   return driverError?.code === 'ER_DUP_ENTRY' && (driverError.message ?? '').includes(keyName);

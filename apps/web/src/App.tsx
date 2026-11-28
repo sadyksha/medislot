@@ -9,7 +9,17 @@ import { ClinicSettingsPage } from 'app/admin/ClinicSettingsPage';
 import { DepartmentsPage } from 'app/admin/departments/DepartmentsPage';
 import { DoctorsPage } from 'app/admin/doctors/DoctorsPage';
 import { DoctorDetailPage } from 'app/admin/doctors/DoctorDetailPage';
+import { BookingsPage } from 'app/admin/bookings/BookingsPage';
+import { AttendancePage } from 'app/admin/attendance/AttendancePage';
+import { DoctorPortalPage } from 'app/doctor-portal/DoctorPortalPage';
 import { PublicBookingPage } from 'app/public-booking/PublicBookingPage';
+
+/** Where each role lands after sign-in, or when it opens a page it is not allowed to see. */
+function homePathFor(role: UserRole): string {
+  if (role === 'super_admin') return '/super-admin';
+  if (role === 'doctor') return '/doctor';
+  return '/admin/settings';
+}
 
 function ProtectedRoute({
   allowedRoles,
@@ -33,9 +43,7 @@ function ProtectedRoute({
   }
 
   if (!allowedRoles.includes(user.role)) {
-    return (
-      <Navigate to={user.role === 'super_admin' ? '/super-admin' : '/admin/settings'} replace />
-    );
+    return <Navigate to={homePathFor(user.role)} replace />;
   }
 
   return <>{children}</>;
@@ -53,9 +61,7 @@ function PublicOnlyLogin() {
   }
 
   if (user) {
-    return (
-      <Navigate to={user.role === 'super_admin' ? '/super-admin' : '/admin/settings'} replace />
-    );
+    return <Navigate to={homePathFor(user.role)} replace />;
   }
 
   return <LoginPage />;
@@ -89,7 +95,18 @@ export function App() {
           <Route path="departments" element={<DepartmentsPage />} />
           <Route path="doctors" element={<DoctorsPage />} />
           <Route path="doctors/:doctorId" element={<DoctorDetailPage />} />
+          <Route path="bookings" element={<BookingsPage />} />
+          <Route path="attendance" element={<AttendancePage />} />
         </Route>
+
+        <Route
+          path="/doctor"
+          element={
+            <ProtectedRoute allowedRoles={['doctor']}>
+              <DoctorPortalPage />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Patient-facing booking. No login. Clinic slug is the public identifier. */}
         <Route path="/:slug/book" element={<PublicBookingPage />} />
