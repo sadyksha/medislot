@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
+import * as entities from './entities';
 
 export const getTypeOrmConfig = (configService: ConfigService): TypeOrmModuleOptions => ({
   type: 'mysql',
@@ -8,6 +9,7 @@ export const getTypeOrmConfig = (configService: ConfigService): TypeOrmModuleOpt
   username: configService.get<string>('DB_USERNAME', 'medislot'),
   password: configService.get<string>('DB_PASSWORD', 'medislot'),
   database: configService.get<string>('DB_NAME', 'medislot'),
+  entities: Object.values(entities),
   autoLoadEntities: true,
   synchronize: configService.get<string>('DB_SYNCHRONIZE', 'false') === 'true',
   logging: configService.get<string>('DB_LOGGING', 'false') === 'true',
