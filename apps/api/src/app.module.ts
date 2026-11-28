@@ -10,7 +10,21 @@ import { AppService } from './app.service';
 import { getTypeOrmConfig } from './database/typeorm.config';
 import { AuthModule } from './modules/auth/auth.module';
 import { ClinicModule } from './modules/clinic/clinic.module';
+import { AssistantModule } from './modules/assistant/assistant.module';
+import { AttendanceModule } from './modules/attendance/attendance.module';
+import { AuditModule } from './modules/audit/audit.module';
+import { BookingsModule } from './modules/bookings/bookings.module';
+import { CalendarModule } from './modules/calendar/calendar.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { DepartmentsModule } from './modules/departments/departments.module';
+import { DoctorPortalModule } from './modules/doctor-portal/doctor-portal.module';
+import { DoctorsModule } from './modules/doctors/doctors.module';
+import { InvoicesModule } from './modules/invoices/invoices.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { OtpModule } from './modules/otp/otp.module';
+import { PatientsModule } from './modules/patients/patients.module';
 import { PublicBookingModule } from './modules/public-booking/public-booking.module';
+import { SchedulesModule } from './modules/schedules/schedules.module';
 import { SuperAdminModule } from './modules/super-admin/super-admin.module';
 
 @Module({
@@ -54,6 +68,21 @@ import { SuperAdminModule } from './modules/super-admin/super-admin.module';
     SuperAdminModule,
     ClinicModule,
     PublicBookingModule,
+    // Feature placeholders from the team split. Each is empty until its owner adds code.
+    DepartmentsModule,
+    DoctorsModule,
+    SchedulesModule,
+    DoctorPortalModule,
+    AttendanceModule,
+    CalendarModule,
+    BookingsModule,
+    PatientsModule,
+    AuditModule,
+    InvoicesModule,
+    DashboardModule,
+    NotificationsModule,
+    OtpModule,
+    AssistantModule,
   ],
   controllers: [AppController],
   providers: [
