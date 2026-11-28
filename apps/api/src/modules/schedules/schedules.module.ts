@@ -1,5 +1,11 @@
 import { Module } from '@nestjs/common';
+import { SchedulesController } from './schedules.controller';
+import { SchedulesService } from './schedules.service';
 
-/** Weekly schedules and date overrides (owner: Urja). Placeholder: add code in this folder. */
-@Module({})
+/** Doctor weekly schedules and date overrides (owner: Urja). Uses the DataSource directly. */
+@Module({
+  controllers: [SchedulesController],
+  providers: [SchedulesService],
+  exports: [SchedulesService],
+})
 export class SchedulesModule {}

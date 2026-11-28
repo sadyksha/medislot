@@ -6,6 +6,9 @@ import { LoginPage } from 'app/auth/LoginPage';
 import { SuperAdminPage } from 'app/super-admin/SuperAdminPage';
 import { AdminLayout } from 'app/admin/AdminLayout';
 import { ClinicSettingsPage } from 'app/admin/ClinicSettingsPage';
+import { DepartmentsPage } from 'app/admin/departments/DepartmentsPage';
+import { DoctorsPage } from 'app/admin/doctors/DoctorsPage';
+import { DoctorDetailPage } from 'app/admin/doctors/DoctorDetailPage';
 
 function ProtectedRoute({
   allowedRoles,
@@ -82,6 +85,9 @@ export function App() {
         >
           <Route index element={<Navigate to="settings" replace />} />
           <Route path="settings" element={<ClinicSettingsPage />} />
+          <Route path="departments" element={<DepartmentsPage />} />
+          <Route path="doctors" element={<DoctorsPage />} />
+          <Route path="doctors/:doctorId" element={<DoctorDetailPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/login" replace />} />

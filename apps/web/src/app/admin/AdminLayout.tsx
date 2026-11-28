@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import {
+  Building2,
   CalendarDays,
   ClipboardList,
   LayoutDashboard,
@@ -19,7 +20,8 @@ const NAV_ITEMS = [
   { to: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard, ready: false },
   { to: '/admin/calendar', label: 'Calendar', icon: CalendarDays, ready: false },
   { to: '/admin/bookings', label: 'Appointments', icon: ClipboardList, ready: false },
-  { to: '/admin/doctors', label: 'Doctors', icon: Stethoscope, ready: false },
+  { to: '/admin/doctors', label: 'Doctors', icon: Stethoscope, ready: true },
+  { to: '/admin/departments', label: 'Departments', icon: Building2, ready: true },
   { to: '/admin/patients', label: 'Patients', icon: Users, ready: false },
   { to: '/admin/attendance', label: 'Attendance', icon: MapPinCheck, ready: false },
   { to: '/admin/settings', label: 'Clinic settings', icon: Settings, ready: true },
