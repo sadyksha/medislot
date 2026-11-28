@@ -121,7 +121,7 @@ export function PublicBookingPage() {
       patient: {
         fullName: patient.fullName.trim(),
         phone: patient.phone.trim(),
-        ...(patient.email.trim() ? { email: patient.email.trim() } : {}),
+        email: patient.email.trim(),
       },
       ...(patient.visitNotes.trim() ? { visitNotes: patient.visitNotes.trim() } : {}),
     };

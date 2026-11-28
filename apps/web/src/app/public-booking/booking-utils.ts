@@ -24,8 +24,10 @@ export function validateDetails(v: PatientDetails): PatientErrors {
   if (!PHONE_RE.test(v.phone.trim())) {
     errors.phone = 'Enter a valid phone number, with digits only and an optional leading +.';
   }
-  if (v.email.trim() && !EMAIL_RE.test(v.email.trim())) {
-    errors.email = 'Enter a valid email address, or leave it blank.';
+  if (!v.email.trim()) {
+    errors.email = 'Enter your email. We send your booking code here.';
+  } else if (!EMAIL_RE.test(v.email.trim())) {
+    errors.email = 'Enter a valid email address.';
   }
   if (v.visitNotes.length > MAX_NOTES_LENGTH) errors.visitNotes = `Keep notes under ${MAX_NOTES_LENGTH} characters.`;
   return errors;

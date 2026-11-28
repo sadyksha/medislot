@@ -34,7 +34,34 @@ export const publicApi = {
     publicClient
       .post<PublicBookingConfirmation>(`${base(slug)}/bookings`, body)
       .then((r) => r.data),
+
+  /** Always answers the same way, so it does not reveal whether the email has bookings. */
+  requestLookupCode: (slug: string, email: string) =>
+    publicClient
+      .post<{ message: string }>(`${base(slug)}/lookup/request-code`, { email })
+      .then((r) => r.data),
+
+  verifyLookupCode: (slug: string, email: string, code: string) =>
+    publicClient
+      .post<PatientBookingLookup>(`${base(slug)}/lookup/verify-code`, { email, code })
+      .then((r) => r.data),
 };
+
+export interface LookupBooking {
+  reference: string;
+  status: string;
+  bookingDate: string;
+  startTime: string;
+  endTime: string;
+  isPast: boolean;
+  doctor: { fullName: string; specialty: string };
+}
+
+export interface PatientBookingLookup {
+  email: string;
+  clinic: { name: string; phone: string | null };
+  bookings: LookupBooking[];
+}
 
 export function getHttpStatus(err: unknown): number | undefined {
   return (err as { response?: { status?: number } })?.response?.status;

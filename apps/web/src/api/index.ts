@@ -5,8 +5,12 @@ import type {
   ConflictingBooking,
   Department,
   DateOverride,
+  BillableBookingsResponse,
   DoctorProfile,
+  EarningsResponse,
+  Invoice,
   OverrideType,
+  PaymentMethod,
   WeeklyScheduleResponse,
 } from 'types';
 import { apiClient } from './client';
@@ -176,6 +180,38 @@ export const schedulesApi = {
       .delete<{ deleted: boolean; id: string; availabilityRecalculated: boolean }>(
         `/admin/doctors/${doctorId}/date-overrides/${overrideId}`,
       )
+      .then((r) => r.data),
+};
+
+export interface InvoiceListFilters {
+  paymentStatus?: 'unpaid' | 'paid' | 'refunded';
+  from?: string;
+  to?: string;
+}
+
+export const invoicesApi = {
+  billableBookings: (date?: string) =>
+    apiClient
+      .get<BillableBookingsResponse>('/admin/invoices/billable-bookings', {
+        params: date ? { date } : {},
+      })
+      .then((r) => r.data),
+  list: (filters: InvoiceListFilters = {}) =>
+    apiClient
+      .get<Invoice[]>('/admin/invoices', {
+        params: {
+          ...(filters.paymentStatus ? { paymentStatus: filters.paymentStatus } : {}),
+          ...(filters.from && filters.to ? { from: filters.from, to: filters.to } : {}),
+        },
+      })
+      .then((r) => r.data),
+  create: (payload: { bookingId: string; additionalCharges?: number; additionalChargesNote?: string }) =>
+    apiClient.post<Invoice>('/admin/invoices', payload).then((r) => r.data),
+  markPaid: (id: string, paymentMethod: PaymentMethod) =>
+    apiClient.patch<Invoice>(`/admin/invoices/${id}/payment`, { paymentMethod }).then((r) => r.data),
+  earnings: (from: string, to: string) =>
+    apiClient
+      .get<EarningsResponse>('/admin/invoices/earnings', { params: { from, to } })
       .then((r) => r.data),
 };
 
