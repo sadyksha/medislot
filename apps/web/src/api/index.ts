@@ -1,4 +1,14 @@
-import type { AuthUser, Clinic, ClinicStatus } from 'types';
+import type {
+  AuthUser,
+  Clinic,
+  ClinicStatus,
+  ConflictingBooking,
+  Department,
+  DateOverride,
+  DoctorProfile,
+  OverrideType,
+  WeeklyScheduleResponse,
+} from 'types';
 import { apiClient } from './client';
 
 export interface LoginResponse {
@@ -63,3 +73,124 @@ export const clinicApi = {
   updateSettings: (payload: UpdateClinicSettingsPayload) =>
     apiClient.patch<Clinic>('/admin/clinic', payload).then((r) => r.data),
 };
+
+// ---------- Departments, doctors, and schedules (clinic admin) ----------
+
+export interface DepartmentPayload {
+  name?: string;
+  description?: string | null;
+  isActive?: boolean;
+}
+
+export interface DoctorPayload {
+  fullName?: string;
+  specialty?: string;
+  departmentId?: string | null;
+  consultationFee?: number;
+  education?: string | null;
+  experienceYears?: number | null;
+  bio?: string | null;
+  slotDurationMinutes?: number;
+  isActive?: boolean;
+}
+
+export interface DoctorListFilters {
+  q?: string;
+  departmentId?: string;
+  status?: 'active' | 'inactive' | 'all';
+}
+
+export interface WeeklyIntervalPayload {
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  slotDurationMinutes?: number | null;
+}
+
+export interface OverridePayload {
+  overrideDate: string;
+  type: OverrideType;
+  startTime?: string | null;
+  endTime?: string | null;
+  reason?: string | null;
+  confirmConflicts?: boolean;
+}
+
+export interface OverrideMutationResponse {
+  override: DateOverride;
+  conflictingBookings: ConflictingBooking[];
+}
+
+export const departmentsApi = {
+  list: () => apiClient.get<Department[]>('/admin/departments').then((r) => r.data),
+  create: (payload: DepartmentPayload & { name: string }) =>
+    apiClient.post<Department>('/admin/departments', payload).then((r) => r.data),
+  update: (id: string, payload: DepartmentPayload) =>
+    apiClient.patch<Department>(`/admin/departments/${id}`, payload).then((r) => r.data),
+};
+
+export const doctorsApi = {
+  list: (filters: DoctorListFilters = {}) =>
+    apiClient
+      .get<DoctorProfile[]>('/admin/doctors', {
+        params: {
+          ...(filters.q ? { q: filters.q } : {}),
+          ...(filters.departmentId ? { departmentId: filters.departmentId } : {}),
+          ...(filters.status ? { status: filters.status } : {}),
+        },
+      })
+      .then((r) => r.data),
+  get: (id: string) => apiClient.get<DoctorProfile>(`/admin/doctors/${id}`).then((r) => r.data),
+  create: (payload: DoctorPayload & { fullName: string; specialty: string }) =>
+    apiClient.post<DoctorProfile>('/admin/doctors', payload).then((r) => r.data),
+  update: (id: string, payload: DoctorPayload) =>
+    apiClient.patch<DoctorProfile>(`/admin/doctors/${id}`, payload).then((r) => r.data),
+  remove: (id: string) =>
+    apiClient.delete<{ deleted: boolean; id: string }>(`/admin/doctors/${id}`).then((r) => r.data),
+};
+
+export const schedulesApi = {
+  getWeekly: (doctorId: string) =>
+    apiClient
+      .get<WeeklyScheduleResponse>(`/admin/doctors/${doctorId}/weekly-schedule`)
+      .then((r) => r.data),
+  replaceWeekly: (doctorId: string, intervals: WeeklyIntervalPayload[], confirmConflicts = false) =>
+    apiClient
+      .put<WeeklyScheduleResponse>(`/admin/doctors/${doctorId}/weekly-schedule`, {
+        intervals,
+        confirmConflicts,
+      })
+      .then((r) => r.data),
+  listOverrides: (doctorId: string, from?: string, to?: string) =>
+    apiClient
+      .get<DateOverride[]>(`/admin/doctors/${doctorId}/date-overrides`, {
+        params: { ...(from ? { from } : {}), ...(to ? { to } : {}) },
+      })
+      .then((r) => r.data),
+  createOverride: (doctorId: string, payload: OverridePayload) =>
+    apiClient
+      .post<OverrideMutationResponse>(`/admin/doctors/${doctorId}/date-overrides`, payload)
+      .then((r) => r.data),
+  deleteOverride: (doctorId: string, overrideId: string) =>
+    apiClient
+      .delete<{ deleted: boolean; id: string; availabilityRecalculated: boolean }>(
+        `/admin/doctors/${doctorId}/date-overrides/${overrideId}`,
+      )
+      .then((r) => r.data),
+};
+
+/** Returns the first human-readable message from an API error, or a fallback. */
+export function getApiErrorMessage(err: unknown, fallback = 'Something went wrong'): string {
+  const message = (err as { response?: { data?: { message?: string | string[] } } })?.response?.data
+    ?.message;
+  if (Array.isArray(message)) return message[0] ?? fallback;
+  return message ?? fallback;
+}
+
+/** Returns the bookings a 409 response is asking the admin to review, if any. */
+export function getConflictingBookings(err: unknown): ConflictingBooking[] | null {
+  const response = (err as { response?: { status?: number; data?: { conflictingBookings?: ConflictingBooking[] } } })
+    ?.response;
+  if (response?.status !== 409) return null;
+  return response.data?.conflictingBookings ?? null;
+}
