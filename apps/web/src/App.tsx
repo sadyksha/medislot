@@ -9,6 +9,7 @@ import { ClinicSettingsPage } from 'app/admin/ClinicSettingsPage';
 import { DepartmentsPage } from 'app/admin/departments/DepartmentsPage';
 import { DoctorsPage } from 'app/admin/doctors/DoctorsPage';
 import { DoctorDetailPage } from 'app/admin/doctors/DoctorDetailPage';
+import { PublicBookingPage } from 'app/public-booking/PublicBookingPage';
 
 function ProtectedRoute({
   allowedRoles,
@@ -89,6 +90,10 @@ export function App() {
           <Route path="doctors" element={<DoctorsPage />} />
           <Route path="doctors/:doctorId" element={<DoctorDetailPage />} />
         </Route>
+
+        {/* Patient-facing booking. No login. Clinic slug is the public identifier. */}
+        <Route path="/:slug/book" element={<PublicBookingPage />} />
+        <Route path="/:slug/dr/:doctorSlug" element={<PublicBookingPage />} />
 
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
