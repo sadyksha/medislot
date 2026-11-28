@@ -15,13 +15,13 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
     'bg-primary text-white hover:bg-primary-hover active:bg-primary-active border border-transparent',
   secondary:
-    'bg-primary-light text-primary hover:bg-[#dcefe3] active:bg-[#cde6d7] border border-transparent',
+    'bg-primary-light text-primary hover:bg-primary-light-hover active:bg-primary-light-active border border-transparent',
   outline:
     'bg-surface text-ink border border-border-strong hover:bg-surface-subtle active:bg-bg',
   ghost:
     'bg-transparent text-ink-secondary hover:bg-bg hover:text-ink border border-transparent',
   destructive:
-    'bg-danger text-white hover:bg-[#991b1b] active:bg-[#7f1d1d] border border-transparent',
+    'bg-danger text-white hover:bg-danger-hover active:bg-danger-active border border-transparent',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

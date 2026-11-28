@@ -31,6 +31,19 @@
   --color-info-bg: #EAF2FC;
   --color-neutral-fg: #555B63;
   --color-neutral-bg: #EFF1F2;
+  --color-pending: #986B16;
+  --color-pending-bg: #FFF4DC;
+
+  /* Interaction states */
+  --color-primary-light-hover: #DCEFE3;
+  --color-primary-light-active: #CDE6D7;
+  --color-danger-hover: #991B1B;
+  --color-danger-active: #7F1D1D;
+
+  /* Elevation (keep subtle; prefer borders for ordinary cards) */
+  --shadow-sm: 0 1px 2px rgba(19, 19, 24, 0.04);
+  --shadow-md: 0 4px 12px rgba(19, 19, 24, 0.08);
+  --shadow-lg: 0 12px 32px rgba(19, 19, 24, 0.12);
 
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
