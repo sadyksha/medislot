@@ -12,6 +12,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { IsTimezone } from '../../../common/validators/is-iana-timezone';
 
 export class UpdateClinicSettingsDto {
   @ApiPropertyOptional({ example: 'CarePlus Clinic' })
@@ -33,6 +34,7 @@ export class UpdateClinicSettingsDto {
   @ApiPropertyOptional({ example: 'Asia/Kathmandu' })
   @IsOptional()
   @IsString()
+  @IsTimezone()
   timezone?: string;
 
   @ApiPropertyOptional({ example: [1, 2, 3, 4, 5] })

@@ -464,6 +464,18 @@ describe('Platform & Booking Core (e2e)', () => {
       expect(days.status).toBe(400);
     });
 
+    it('rejects a timezone that is not an IANA zone, so slot maths never crashes later', async () => {
+      const bad = await call('PATCH', '/admin/clinic', {
+        token: adminAToken,
+        body: { timezone: 'Mars/Olympus' },
+      });
+      expect(bad.status).toBe(400);
+
+      // The clinic keeps its previous, valid timezone.
+      const current = await call('GET', '/admin/clinic', { token: adminAToken });
+      expect(current.body.timezone).not.toBe('Mars/Olympus');
+    });
+
     it('saves valid geofence and branding values and writes an audit entry', async () => {
       const res = await call('PATCH', '/admin/clinic', {
         token: adminAToken,

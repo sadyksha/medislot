@@ -22,7 +22,8 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  // Only wait for a profile lookup when a session token exists. Otherwise there is nothing to load.
+  const [isLoading, setIsLoading] = useState(() => Boolean(tokenStorage.getAccess()));
 
   const refreshUser = useCallback(async () => {
     const token = tokenStorage.getAccess();
@@ -43,15 +44,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Restore the session on first load. Promise chain, so the effect does not set state synchronously.
   useEffect(() => {
-    void refreshUser();
+    if (!tokenStorage.getAccess()) return;
+    authApi
+      .me()
+      .then((me) => setUser(me))
+      .catch(() => {
+        tokenStorage.clear();
+        setUser(null);
+      })
+      .finally(() => setIsLoading(false));
+  }, []);
 
+  useEffect(() => {
     const handleExpired = () => {
       setUser(null);
     };
     window.addEventListener('medislot:auth-expired', handleExpired);
     return () => window.removeEventListener('medislot:auth-expired', handleExpired);
-  }, [refreshUser]);
+  }, []);
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await authApi.login(email, password);

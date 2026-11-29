@@ -53,12 +53,19 @@ import { SuperAdminModule } from './modules/super-admin/super-admin.module';
     JwtModule.registerAsync({
       global: true,
       imports: [ConfigModule],
-      useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET', 'medislot-dev-jwt-secret'),
-        signOptions: {
-          expiresIn: configService.get<string>('JWT_EXPIRES_IN', '24h') as `${number}${'s' | 'm' | 'h' | 'd'}`,
-        },
-      }),
+      useFactory: (configService: ConfigService) => {
+        const configuredSecret = configService.get<string>('JWT_SECRET');
+        // Never sign production tokens with the dev fallback. Fail at startup instead.
+        if (!configuredSecret && configService.get<string>('NODE_ENV') === 'production') {
+          throw new Error('JWT_SECRET must be set when NODE_ENV=production');
+        }
+        return {
+          secret: configuredSecret || 'medislot-dev-jwt-secret',
+          signOptions: {
+            expiresIn: configService.get<string>('JWT_EXPIRES_IN', '24h') as `${number}${'s' | 'm' | 'h' | 'd'}`,
+          },
+        };
+      },
       inject: [ConfigService],
     }),
     TypeOrmModule.forRootAsync({

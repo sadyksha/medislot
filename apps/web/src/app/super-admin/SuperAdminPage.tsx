@@ -69,10 +69,10 @@ export function SuperAdminPage() {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const loadClinics = useCallback(async () => {
-    setError(null);
     try {
       const data = await superAdminApi.listClinics();
       setClinics(data);
+      setError(null);
     } catch (err) {
       setError(getApiError(err, 'Failed to load clinics'));
     } finally {
@@ -80,9 +80,20 @@ export function SuperAdminPage() {
     }
   }, []);
 
+  // Initial load. Written as a promise chain (not a call to loadClinics) so the effect body does
+  // not call a state-updating function synchronously. loadClinics is still used after create.
   useEffect(() => {
-    void loadClinics();
-  }, [loadClinics]);
+    superAdminApi
+      .listClinics()
+      .then((data) => {
+        setClinics(data);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        setError(getApiError(err, 'Failed to load clinics'));
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   const counts = useMemo(() => {
     return {

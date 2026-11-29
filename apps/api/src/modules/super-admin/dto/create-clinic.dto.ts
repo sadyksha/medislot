@@ -13,6 +13,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { ClinicStatus } from '../../../database/enums';
+import { IsTimezone } from '../../../common/validators/is-iana-timezone';
 
 export class CreateClinicDto {
   @ApiProperty({ example: 'CarePlus Clinic' })
@@ -45,6 +46,7 @@ export class CreateClinicDto {
   @ApiPropertyOptional({ example: 'Asia/Kathmandu', default: 'UTC' })
   @IsOptional()
   @IsString()
+  @IsTimezone()
   timezone?: string;
 
   @ApiPropertyOptional({ example: [1, 2, 3, 4, 5], default: [1, 2, 3, 4, 5] })
