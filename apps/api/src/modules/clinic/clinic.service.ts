@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuthUser } from '../../common/auth';
@@ -29,6 +29,19 @@ export class ClinicService {
     }
 
     if (dto.name !== undefined) clinic.name = dto.name.trim();
+    if (dto.slug !== undefined) {
+      const nextSlug = dto.slug.trim().toLowerCase();
+      if (nextSlug !== clinic.slug) {
+        const existing = await this.clinicRepo.findOne({
+          where: { slug: nextSlug },
+          withDeleted: true,
+        });
+        if (existing && existing.id !== clinic.id) {
+          throw new ConflictException(`Clinic slug "${nextSlug}" is already in use`);
+        }
+        clinic.slug = nextSlug;
+      }
+    }
     if (dto.address !== undefined) clinic.address = dto.address?.trim() ?? null;
     if (dto.phone !== undefined) clinic.phone = dto.phone?.trim() ?? null;
     if (dto.timezone !== undefined) clinic.timezone = dto.timezone.trim();

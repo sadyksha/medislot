@@ -229,6 +229,23 @@ describe('Platform & Booking Core (e2e)', () => {
       adminARefresh = fresh.body.refreshToken;
     });
 
+    it('rejects an existing access token as soon as the user is deactivated', async () => {
+      const email = emailOf('deactivated');
+      await makeUser(email, UserRole.CLINIC_ADMIN, clinicAId, 'Deactivated Admin');
+      const signIn = await login(email);
+      expect(signIn.status).toBe(200);
+      const accessToken: string = signIn.body.accessToken;
+
+      expect((await call('GET', '/auth/me', { token: accessToken })).status).toBe(200);
+
+      await dataSource.getRepository(User).update({ email }, { isActive: false });
+
+      // The access token has not expired yet, but the account is now inactive.
+      const after = await call('GET', '/auth/me', { token: accessToken });
+      expect(after.status).toBe(401);
+      expect(after.body.message).toMatch(/no longer active/);
+    });
+
     it('revokes a refresh token on logout', async () => {
       const session = await login(emailOf('admin-a'));
       const logout = await call('POST', '/auth/logout', {
@@ -474,6 +491,34 @@ describe('Platform & Booking Core (e2e)', () => {
       // The clinic keeps its previous, valid timezone.
       const current = await call('GET', '/admin/clinic', { token: adminAToken });
       expect(current.body.timezone).not.toBe('Mars/Olympus');
+    });
+
+    it('updates the public booking slug, rejects invalid formats (400) and duplicates (409)', async () => {
+      const badFormat = await call('PATCH', '/admin/clinic', {
+        token: adminAToken,
+        body: { slug: 'Bad Slug!' },
+      });
+      expect(badFormat.status).toBe(400);
+
+      const duplicate = await call('PATCH', '/admin/clinic', {
+        token: adminAToken,
+        body: { slug: `${prefix}-b` },
+      });
+      expect(duplicate.status).toBe(409);
+
+      const renamed = await call('PATCH', '/admin/clinic', {
+        token: adminAToken,
+        body: { slug: `${prefix}-a-renamed` },
+      });
+      expect(renamed.status).toBe(200);
+      expect(renamed.body.slug).toBe(`${prefix}-a-renamed`);
+
+      // Restore original slug so any later checks see the expected value.
+      const restored = await call('PATCH', '/admin/clinic', {
+        token: adminAToken,
+        body: { slug: `${prefix}-a` },
+      });
+      expect(restored.status).toBe(200);
     });
 
     it('saves valid geofence and branding values and writes an audit entry', async () => {

@@ -21,6 +21,17 @@ export class UpdateClinicSettingsDto {
   @MinLength(2)
   name?: string;
 
+  @ApiPropertyOptional({
+    example: 'careplus',
+    description: 'Lowercase URL slug for the public booking link',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
+    message: 'Slug must be lowercase alphanumeric with hyphens only',
+  })
+  slug?: string;
+
   @ApiPropertyOptional({ example: '45 Lakeside, Pokhara' })
   @IsOptional()
   @IsString()

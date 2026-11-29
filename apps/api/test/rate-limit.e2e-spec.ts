@@ -40,4 +40,22 @@ describe('Rate limiting (e2e)', () => {
     expect(statuses.slice(0, 10).every((s) => s === 401)).toBe(true);
     expect(statuses[10]).toBe(429);
   });
+
+  it('returns 429 on the 11th public booking attempt within a minute', async () => {
+    // An empty body fails validation (400). The throttle runs first, so these attempts still count.
+    const url = `${baseUrl}/public/no-such-clinic-${randomUUID().slice(0, 8)}/bookings`;
+    const statuses: number[] = [];
+
+    for (let i = 0; i < 11; i++) {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      statuses.push(res.status);
+    }
+
+    expect(statuses.slice(0, 10).every((s) => s === 400)).toBe(true);
+    expect(statuses[10]).toBe(429);
+  });
 });

@@ -49,6 +49,7 @@ export interface CreateClinicPayload {
 
 export interface UpdateClinicSettingsPayload {
   name?: string;
+  slug?: string;
   address?: string | null;
   phone?: string | null;
   timezone?: string;

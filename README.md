@@ -70,9 +70,8 @@ Copy the example files and adjust values as needed:
 ```bash
 cp .env.example .env
 cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env
 ```
-
-The web app reads `apps/web/.env` directly (no example file yet). Create it with the variables listed below.
 
 Key variables are documented in the sections below. Never commit real `.env` files.
 
@@ -131,9 +130,11 @@ Swagger docs are served at `http://localhost:3001/api/docs`.
 | Variable | Example | Purpose |
 |---|---|---|
 | `SERVER_PORT` | `3001` | API port |
-| `NODE_ENV` | `development` | Runtime environment |
+| `NODE_ENV` | `development` | Runtime environment (`production` requires an explicit `JWT_SECRET`) |
+| `CORS_ORIGIN` | `*` | Allowed origins (comma-separated list, or `*` for local development) |
 | `JWT_SECRET` | `change-me` | JWT signing secret |
-| `JWT_EXPIRES_IN` | `24h` | JWT lifetime |
+| `JWT_EXPIRES_IN` | `15m` | Access token lifetime |
+| `JWT_REFRESH_EXPIRES_IN_DAYS` | `7` | Rotating refresh token lifetime in days |
 | `DB_*` | see above | Database connection |
 | `DB_SYNCHRONIZE` | `true` | Auto-sync schema (development only; use migrations in production) |
 | `DB_LOGGING` | `false` | Log SQL queries |
@@ -174,8 +175,8 @@ API-specific scripts (run with `pnpm --filter @medislot/api <script>`):
 |---|---|
 | `seed` | Sync schema and create or update the Super Admin |
 | `seed:demo` | Add two demo doctors with weekly schedules to `DEMO_CLINIC_SLUG` (idempotent; interim until the Doctors module lands) |
-| `test` | Unit tests (slot engine and clock helpers) |
-| `test:e2e` | Public booking API tests against the local MySQL: concurrency, idempotency, and slot removal. Needs the DB running. |
+| `test` | Unit tests (slot engine, validators, scheduling, attendance, booking, invoice, and audit rules) |
+| `test:e2e` | End-to-end tests against MySQL: auth, roles, tenant isolation, rate limiting, public booking concurrency/idempotency, doctors, schedules, attendance, calendar, bookings, invoices, patients, and audit logs. Needs the DB running. |
 | `migration:generate` | Generate a TypeORM migration |
 | `migration:run` | Run pending migrations |
 | `migration:revert` | Revert the last migration |
@@ -204,4 +205,4 @@ Sadiksha (Platform & Booking Core), Urja (Doctors, Scheduling & Attendance, QA L
 1. Create a feature branch from `main` for each issue.
 2. Keep commits focused and use clear messages.
 3. Open a pull request and get at least one review before merging.
-4. Run `pnpm lint`, `pnpm typecheck`, and `pnpm build` before pushing.
+4. Run `pnpm lint`, `pnpm typecheck`, and `pnpm build` before pushing. GitHub Actions (`.github/workflows/ci.yml`) runs these checks plus the API unit and MySQL e2e test suites on every push and pull request to `main`.

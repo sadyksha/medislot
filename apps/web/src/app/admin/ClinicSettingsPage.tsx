@@ -28,6 +28,7 @@ export function ClinicSettingsPage() {
 
   // Form state
   const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
   const [timezone, setTimezone] = useState('UTC');
@@ -45,6 +46,7 @@ export function ClinicSettingsPage() {
       .then((data) => {
         setClinic(data);
         setName(data.name);
+        setSlug(data.slug);
         setAddress(data.address ?? '');
         setPhone(data.phone ?? '');
         setTimezone(data.timezone);
@@ -104,6 +106,7 @@ export function ClinicSettingsPage() {
     try {
       const updated = await clinicApi.updateSettings({
         name: name.trim(),
+        slug: slug.trim().toLowerCase(),
         address: address.trim() || null,
         phone: phone.trim() || null,
         timezone: timezone.trim(),
@@ -116,6 +119,7 @@ export function ClinicSettingsPage() {
         themeAccentColor: themeAccentColor.trim() || null,
       });
       setClinic(updated);
+      setSlug(updated.slug);
       await refreshUser();
       setFeedback({ type: 'success', message: 'Clinic settings saved.' });
     } catch (err) {
@@ -130,7 +134,8 @@ export function ClinicSettingsPage() {
     }
   };
 
-  const bookingUrl = clinic ? `${window.location.origin}/${clinic.slug}/book` : '';
+  const activeSlug = slug.trim().toLowerCase() || clinic?.slug || '';
+  const bookingUrl = activeSlug ? `${window.location.origin}/${activeSlug}/book` : '';
 
   if (loading) {
     return <div className="py-16 text-center text-[13px] text-ink-muted">Loading clinic settings...</div>;
@@ -173,7 +178,15 @@ export function ClinicSettingsPage() {
         <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input label="Clinic name" value={name} onChange={(e) => setName(e.target.value)} required />
 
-          <div className="flex flex-col gap-1.5">
+          <Input
+            label="Public booking link slug"
+            value={slug}
+            onChange={(e) => setSlug(e.target.value.toLowerCase())}
+            helperText="Lowercase letters, numbers, and hyphens only"
+            required
+          />
+
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
             <label className="text-[13px] font-medium text-ink">Shareable booking link</label>
             <div className="flex h-[38px] items-center justify-between rounded-[7px] border border-border bg-surface-subtle px-3 text-[13px] text-ink-secondary">
               <span className="truncate">{bookingUrl}</span>
