@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { ArrowLeft, Mail, SearchX } from 'lucide-react';
 import type { PublicClinicInfo } from '@medislot/shared';
 import { Alert, Button, EmptyState, Input } from '../../shared/components';
+import { downloadBookingSlipPdf } from '../../lib/pdf';
 import { getApiErrorMessage } from '../../api';
 import { getHttpStatus, publicApi, type LookupBooking, type PatientBookingLookup } from '../../api/public';
 import { PublicHeader } from './PublicHeader';
@@ -344,9 +345,30 @@ function BookingGroup({ title, bookings }: { title: string; bookings: LookupBook
                 {STATUS_LABELS[b.status] ?? b.status.replace(/_/g, ' ')}
               </span>
             </div>
-            <p className="mt-2 text-[12px] text-ink-muted">
-              Reference <span className="font-semibold tabular-nums tracking-wider text-ink">{b.reference}</span>
-            </p>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <p className="text-[12px] text-ink-muted">
+                Reference <span className="font-semibold tabular-nums tracking-wider text-ink">{b.reference}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadBookingSlipPdf({
+                    reference: b.reference,
+                    clinicName: 'MediSlot Clinic',
+                    doctorName: b.doctor.fullName,
+                    doctorSpecialty: b.doctor.specialty,
+                    date: b.bookingDate,
+                    startTime: b.startTime,
+                    endTime: b.endTime,
+                    timezone: 'Clinic local',
+                    status: b.status,
+                  })
+                }
+                className="text-[12px] font-medium text-primary hover:underline"
+              >
+                Download PDF slip
+              </button>
+            </div>
           </li>
         ))}
       </ul>

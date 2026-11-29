@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { invoicesApi, getApiErrorMessage } from 'api';
+import { downloadInvoiceReceiptPdf } from '../../../lib/pdf';
 import {
   PAYMENT_METHOD_LABELS,
   type BillableBooking,
@@ -231,25 +232,51 @@ export function InvoicesPage() {
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {inv.paymentStatus === 'unpaid' ? (
-                          <MarkPaidControl
-                            invoice={inv}
-                            onPaid={(updated) => {
-                              setFeedback({
-                                type: 'success',
-                                message: `${updated.invoiceNumber} marked as paid.`,
-                              });
-                              refresh();
-                            }}
-                            onError={(err) => reportError(err, 'Could not record payment')}
-                          />
-                        ) : inv.paymentMethod && inv.paidAt ? (
-                          <span className="text-[12px] text-ink-secondary">
-                            {PAYMENT_METHOD_LABELS[inv.paymentMethod]} · {formatDateTime(inv.paidAt)}
-                          </span>
-                        ) : (
-                          <span className="text-ink-muted">—</span>
-                        )}
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          {inv.paymentStatus === 'unpaid' ? (
+                            <MarkPaidControl
+                              invoice={inv}
+                              onPaid={(updated) => {
+                                setFeedback({
+                                  type: 'success',
+                                  message: `${updated.invoiceNumber} marked as paid.`,
+                                });
+                                refresh();
+                              }}
+                              onError={(err) => reportError(err, 'Could not record payment')}
+                            />
+                          ) : inv.paymentMethod && inv.paidAt ? (
+                            <span className="text-[12px] text-ink-secondary">
+                              {PAYMENT_METHOD_LABELS[inv.paymentMethod]} · {formatDateTime(inv.paidAt)}
+                            </span>
+                          ) : (
+                            <span className="text-ink-muted">—</span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              downloadInvoiceReceiptPdf({
+                                invoiceNumber: inv.invoiceNumber,
+                                clinicName: 'MediSlot Clinic',
+                                bookingReference: inv.bookingId.slice(0, 8).toUpperCase(),
+                                bookingDate: inv.createdAt.slice(0, 10),
+                                patientName: inv.patient.fullName,
+                                doctorName: inv.doctor.fullName,
+                                consultationFee: inv.consultationFee,
+                                additionalCharges: inv.additionalCharges,
+                                additionalChargesNote: inv.additionalChargesNote,
+                                totalAmount: inv.totalAmount,
+                                currency: inv.currency,
+                                paymentStatus: inv.paymentStatus,
+                                paymentMethod: inv.paymentMethod,
+                                paidAt: inv.paidAt,
+                              })
+                            }
+                            className="text-[12px] font-medium text-primary hover:underline"
+                          >
+                            PDF
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Download } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { PublicBookingConfirmation } from '@medislot/shared';
 import { Alert, Button } from '../../shared/components';
+import { downloadBookingSlipPdf } from '../../lib/pdf';
 import { formatDateLong } from './booking-utils';
 
 interface ConfirmationViewProps {
@@ -80,6 +81,29 @@ export function ConfirmationView({ booking, clinicPhone, onBookAnother }: Confir
       </Alert>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <Button
+          size="lg"
+          leftIcon={<Download size={16} />}
+          onClick={() =>
+            downloadBookingSlipPdf({
+              reference: booking.reference,
+              clinicName: booking.clinic.name,
+              clinicPhone,
+              doctorName: booking.doctor.fullName,
+              doctorSpecialty: booking.doctor.specialty,
+              date: booking.date,
+              startTime: booking.startTime,
+              endTime: booking.endTime,
+              timezone: booking.timezone,
+              status: booking.status,
+              patientName: booking.patient?.fullName ?? null,
+              patientPhone: booking.patient?.phone ?? null,
+              visitNotes: booking.visitNotes,
+            })
+          }
+        >
+          Download PDF slip
+        </Button>
         <Button variant="outline" size="lg" onClick={onBookAnother}>
           Book another appointment
         </Button>

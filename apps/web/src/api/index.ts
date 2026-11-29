@@ -358,6 +358,65 @@ export const invoicesApi = {
       .then((r) => r.data),
 };
 
+export interface DashboardOverview {
+  date: string;
+  timezone: string;
+  currency: string;
+  today: {
+    totalBookings: number;
+    confirmed: number;
+    arrived: number;
+    inSession: number;
+    completed: number;
+    noShow: number;
+    cancelled: number;
+    earningsPaid: number;
+    weeklyEarnings: number;
+    unpaidInvoicesCount: number;
+    unpaidInvoicesAmount: number;
+  };
+  weeklyTrend: Array<{
+    date: string;
+    bookingsCount: number;
+    completedCount: number;
+    revenue: number;
+  }>;
+  doctorWorkload: Array<{
+    doctorId: string;
+    fullName: string;
+    specialty: string;
+    todayBookings: number;
+    completedToday: number;
+    weeklyBookings: number;
+    weeklyRevenue: number;
+  }>;
+  upcomingAppointments: Array<{
+    id: string;
+    bookingReference: string;
+    bookingDate: string;
+    startTime: string;
+    endTime: string;
+    status: BookingStatus;
+    doctorName: string;
+    patientName: string;
+    patientPhone: string;
+  }>;
+}
+
+export const dashboardApi = {
+  getOverview: (date?: string) =>
+    apiClient
+      .get<DashboardOverview>('/admin/dashboard', { params: date ? { date } : {} })
+      .then((r) => r.data),
+  exportCsv: (from?: string, to?: string) =>
+    apiClient
+      .get<string>('/admin/dashboard/export', {
+        params: { ...(from ? { from } : {}), ...(to ? { to } : {}) },
+        responseType: 'text',
+      })
+      .then((r) => r.data),
+};
+
 /** Returns the first human-readable message from an API error, or a fallback. */
 export function getApiErrorMessage(err: unknown, fallback = 'Something went wrong'): string {
   const message = (err as { response?: { data?: { message?: string | string[] } } })?.response?.data

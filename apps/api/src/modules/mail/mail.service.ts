@@ -31,8 +31,9 @@ export class MailService {
 
     this.isProduction = config.get<string>('NODE_ENV') === 'production';
     this.from = address ? `"${displayName}" <${address}>` : null;
+    const isTestRunner = Boolean(process.env.JEST_WORKER_ID);
     this.transporter =
-      host && apiKey && secretKey && address
+      !isTestRunner && host && apiKey && secretKey && address
         ? nodemailer.createTransport({
             host,
             port,

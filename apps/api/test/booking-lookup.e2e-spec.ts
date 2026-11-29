@@ -217,6 +217,7 @@ describe('Booking lookup with one-time codes (e2e)', () => {
     });
 
     it('sends a code to a patient email, matching case-insensitively', async () => {
+      sent.length = 0;
       const res = await requestCode(patientEmail.toUpperCase());
       expect(res.status).toBe(202);
       expect(res.body.message).toMatch(/code has been sent/);

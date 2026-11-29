@@ -16,6 +16,7 @@ import {
   isDuplicateKeyError,
 } from '../public-booking/public-booking.service';
 import { clinicClock, isIsoDate, parseClock, toDbClock } from '../slots/clock';
+import { NotificationsService } from '../notifications/notifications.service';
 import { SlotsService } from '../slots/slots.service';
 import {
   canProgressTo,
@@ -40,6 +41,7 @@ export class BookingsService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly slotsService: SlotsService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   /** Staff list. Pass scopeDoctorId to restrict it to one doctor (the Doctor Portal). */
@@ -298,7 +300,25 @@ export class BookingsService {
         ipAddress: ip,
       });
     });
-    return this.get(clinicId, id);
+    const view = await this.get(clinicId, id);
+    const clinic = await this.findClinic(clinicId);
+    if (view.patient?.email) {
+      await this.notificationsService.sendBookingCancellation({
+        clinicId,
+        clinicName: clinic.name,
+        bookingId: view.id,
+        bookingReference: view.reference,
+        bookingDate: view.bookingDate,
+        startTime: view.startTime,
+        endTime: view.endTime,
+        timezone: clinic.timezone,
+        doctorName: view.doctor?.fullName ?? 'Doctor',
+        patientName: view.patient.fullName,
+        patientEmail: view.patient.email,
+        reason: view.cancellationReason,
+      });
+    }
+    return view;
   }
 
   /**
@@ -404,7 +424,24 @@ export class BookingsService {
       return replacement.id;
     });
 
-    return this.get(clinicId, newId);
+    const view = await this.get(clinicId, newId);
+    const clinic = await this.findClinic(clinicId);
+    if (view.patient?.email) {
+      await this.notificationsService.sendBookingReschedule({
+        clinicId,
+        clinicName: clinic.name,
+        bookingId: view.id,
+        bookingReference: view.reference,
+        bookingDate: view.bookingDate,
+        startTime: view.startTime,
+        endTime: view.endTime,
+        timezone: clinic.timezone,
+        doctorName: view.doctor?.fullName ?? 'Doctor',
+        patientName: view.patient.fullName,
+        patientEmail: view.patient.email,
+      });
+    }
+    return view;
   }
 
   private assertChangeable(booking: Booking, timezone: string) {

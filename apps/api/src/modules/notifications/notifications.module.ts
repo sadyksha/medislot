@@ -1,5 +1,12 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Notification } from '../../database/entities';
+import { MailModule } from '../mail/mail.module';
+import { NotificationsService } from './notifications.service';
 
-/** Booking notifications and PDF slips (owner: Ramu). Placeholder: add code in this folder. */
-@Module({})
+@Module({
+  imports: [TypeOrmModule.forFeature([Notification]), MailModule],
+  providers: [NotificationsService],
+  exports: [NotificationsService],
+})
 export class NotificationsModule {}

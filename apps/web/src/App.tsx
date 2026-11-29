@@ -6,6 +6,7 @@ import { LoginPage } from 'app/auth/LoginPage';
 import { SuperAdminPage } from 'app/super-admin/SuperAdminPage';
 import { AdminLayout } from 'app/admin/AdminLayout';
 import { ClinicSettingsPage } from 'app/admin/ClinicSettingsPage';
+import { DashboardPage } from 'app/admin/dashboard/DashboardPage';
 import { DepartmentsPage } from 'app/admin/departments/DepartmentsPage';
 import { DoctorsPage } from 'app/admin/doctors/DoctorsPage';
 import { DoctorDetailPage } from 'app/admin/doctors/DoctorDetailPage';
@@ -96,7 +97,8 @@ export function App() {
             </ProtectedRoute>
           }
         >
-          <Route index element={<Navigate to="settings" replace />} />
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<DashboardPage />} />
           <Route path="settings" element={<ClinicSettingsPage />} />
           <Route path="departments" element={<DepartmentsPage />} />
           <Route path="doctors" element={<DoctorsPage />} />

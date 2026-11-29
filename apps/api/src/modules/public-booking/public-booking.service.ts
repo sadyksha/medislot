@@ -21,6 +21,7 @@ import {
   ClinicStatus,
 } from '../../database/enums';
 import { clinicClock, formatClock, isIsoDate, parseClock, toDbClock } from '../slots/clock';
+import { NotificationsService } from '../notifications/notifications.service';
 import { SlotsService } from '../slots/slots.service';
 import { CreatePublicBookingDto, DoctorsQueryDto, SlotsQueryDto } from './dto/public-booking.dto';
 
@@ -33,6 +34,7 @@ export class PublicBookingService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly slotsService: SlotsService,
+    private readonly notificationsService: NotificationsService,
     @InjectRepository(Clinic)
     private readonly clinicRepo: Repository<Clinic>,
     @InjectRepository(Doctor)
@@ -243,6 +245,22 @@ export class PublicBookingService {
 
       return { booking, patient, doctor, replayed: false };
     });
+
+    if (!result.replayed && result.patient?.email) {
+      await this.notificationsService.sendBookingConfirmation({
+        clinicId: clinic.id,
+        clinicName: clinic.name,
+        bookingId: result.booking.id,
+        bookingReference: result.booking.bookingReference,
+        bookingDate: result.booking.bookingDate,
+        startTime: formatClock(parseClock(result.booking.startTime)),
+        endTime: formatClock(parseClock(result.booking.endTime)),
+        timezone: clinic.timezone,
+        doctorName: result.doctor.fullName,
+        patientName: result.patient.fullName,
+        patientEmail: result.patient.email,
+      });
+    }
 
     return {
       reference: result.booking.bookingReference,

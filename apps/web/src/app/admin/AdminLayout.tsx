@@ -20,7 +20,7 @@ import { useAuth } from 'context/AuthContext';
 import { Badge, MediSlotLogo } from 'shared/components';
 
 const NAV_ITEMS = [
-  { to: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard, ready: false },
+  { to: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard, ready: true },
   { to: '/admin/calendar', label: 'Calendar', icon: CalendarDays, ready: true },
   { to: '/admin/bookings', label: 'Appointments', icon: ClipboardList, ready: true },
   { to: '/admin/doctors', label: 'Doctors', icon: Stethoscope, ready: true },
