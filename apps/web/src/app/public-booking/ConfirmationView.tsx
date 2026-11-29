@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { CheckCircle2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { PublicBookingConfirmation } from '@medislot/shared';
 import { Alert, Button } from '../../shared/components';
 import { formatDateLong } from './booking-utils';
@@ -78,10 +79,16 @@ export function ConfirmationView({ booking, clinicPhone, onBookAnother }: Confir
         </p>
       </Alert>
 
-      <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <Button variant="outline" size="lg" onClick={onBookAnother}>
           Book another appointment
         </Button>
+        <Link
+          to={`/${encodeURIComponent(booking.clinic.slug)}/manage`}
+          className="text-center text-[14px] font-medium text-primary underline"
+        >
+          Find my bookings
+        </Link>
       </div>
     </section>
   );

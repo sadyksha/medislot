@@ -58,14 +58,16 @@ export function DetailsStep({ value, onChange, onBack, onNext }: DetailsStepProp
           helperText="We will call or message this number about your visit."
         />
         <Input
-          label="Email (optional)"
+          label="Email"
           name="email"
           type="email"
           autoComplete="email"
           inputMode="email"
+          required
           value={value.email}
           onChange={set('email')}
           error={errors.email}
+          helperText="We email a code here so you can find your booking later."
         />
         <div className="flex flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-2">

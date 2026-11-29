@@ -157,7 +157,7 @@ export interface CreatePublicBookingRequest {
   patient: {
     fullName: string;
     phone: string;
-    email?: string;
+    email: string; // Required. Used to find bookings later with an emailed code.
   };
   visitNotes?: string;
   idempotencyKey: string;

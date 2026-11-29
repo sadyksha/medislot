@@ -22,6 +22,8 @@ import { DoctorsModule } from './modules/doctors/doctors.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { OtpModule } from './modules/otp/otp.module';
+import { BookingLookupModule } from './modules/booking-lookup/booking-lookup.module';
+import { MailModule } from './modules/mail/mail.module';
 import { PatientsModule } from './modules/patients/patients.module';
 import { PublicBookingModule } from './modules/public-booking/public-booking.module';
 import { SchedulesModule } from './modules/schedules/schedules.module';
@@ -82,6 +84,8 @@ import { SuperAdminModule } from './modules/super-admin/super-admin.module';
     DashboardModule,
     NotificationsModule,
     OtpModule,
+    MailModule,
+    BookingLookupModule,
     AssistantModule,
   ],
   controllers: [AppController],

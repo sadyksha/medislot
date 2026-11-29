@@ -64,7 +64,7 @@ export function ReviewStep({
         <Row label="Time" value={`${slot.startTime} – ${slot.endTime}`} onEdit={() => onEdit('time')} />
         <Row label="Patient" value={patient.fullName} onEdit={() => onEdit('details')} />
         <Row label="Phone" value={patient.phone} onEdit={() => onEdit('details')} />
-        {patient.email.trim() && <Row label="Email" value={patient.email.trim()} onEdit={() => onEdit('details')} />}
+        <Row label="Email" value={patient.email.trim()} onEdit={() => onEdit('details')} />
         {patient.visitNotes.trim() && (
           <Row label="Note for the doctor" value={patient.visitNotes.trim()} onEdit={() => onEdit('details')} />
         )}

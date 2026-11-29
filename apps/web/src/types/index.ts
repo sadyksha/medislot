@@ -108,3 +108,66 @@ export interface WeeklyScheduleResponse {
   intervals: WeeklyInterval[];
   conflictingBookings: ConflictingBooking[];
 }
+
+export type PaymentStatus = 'unpaid' | 'paid' | 'refunded';
+export type PaymentMethod = 'cash' | 'card' | 'bank_transfer';
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  cash: 'Cash',
+  card: 'Card',
+  bank_transfer: 'Bank transfer',
+};
+
+/** One booking on a given day, with its invoice if one exists. */
+export interface BillableBooking {
+  bookingId: string;
+  reference: string;
+  startTime: string;
+  endTime: string;
+  status: string;
+  billable: boolean;
+  doctor: { id: string; fullName: string };
+  patient: { fullName: string };
+  consultationFee: string;
+  invoice: { id: string; invoiceNumber: string; paymentStatus: PaymentStatus } | null;
+}
+
+export interface BillableBookingsResponse {
+  date: string;
+  timezone: string;
+  currency: string;
+  bookings: BillableBooking[];
+}
+
+export interface Invoice {
+  id: string;
+  bookingId: string;
+  invoiceNumber: string;
+  doctor: { id: string; fullName: string };
+  patient: { id: string; fullName: string };
+  consultationFee: string;
+  additionalCharges: string;
+  additionalChargesNote: string | null;
+  totalAmount: string;
+  currency: string;
+  paymentStatus: PaymentStatus;
+  paymentMethod: PaymentMethod | null;
+  paidAt: string | null;
+  createdAt: string;
+}
+
+export interface EarningsBucket {
+  count: number;
+  amount: string;
+}
+
+export interface EarningsResponse {
+  from: string;
+  to: string;
+  timezone: string;
+  currency: string;
+  collected: EarningsBucket;
+  outstanding: EarningsBucket;
+  days: Array<EarningsBucket & { date: string }>;
+  doctors: Array<EarningsBucket & { doctorId: string; fullName: string }>;
+}
