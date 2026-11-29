@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarDays,
   ClipboardList,
+  History,
   LayoutDashboard,
   LogOut,
   MapPinCheck,
@@ -20,14 +21,15 @@ import { Badge, MediSlotLogo } from 'shared/components';
 
 const NAV_ITEMS = [
   { to: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard, ready: false },
-  { to: '/admin/calendar', label: 'Calendar', icon: CalendarDays, ready: false },
-  { to: '/admin/bookings', label: 'Appointments', icon: ClipboardList, ready: false },
+  { to: '/admin/calendar', label: 'Calendar', icon: CalendarDays, ready: true },
+  { to: '/admin/bookings', label: 'Appointments', icon: ClipboardList, ready: true },
   { to: '/admin/doctors', label: 'Doctors', icon: Stethoscope, ready: true },
   { to: '/admin/departments', label: 'Departments', icon: Building2, ready: true },
   { to: '/admin/invoices', label: 'Invoices', icon: Receipt, ready: true },
   { to: '/admin/earnings', label: 'Earnings', icon: TrendingUp, ready: true },
-  { to: '/admin/patients', label: 'Patients', icon: Users, ready: false },
-  { to: '/admin/attendance', label: 'Attendance', icon: MapPinCheck, ready: false },
+  { to: '/admin/patients', label: 'Patients', icon: Users, ready: true },
+  { to: '/admin/attendance', label: 'Attendance', icon: MapPinCheck, ready: true },
+  { to: '/admin/audit', label: 'Audit trail', icon: History, ready: true },
   { to: '/admin/settings', label: 'Clinic settings', icon: Settings, ready: true },
 ];
 

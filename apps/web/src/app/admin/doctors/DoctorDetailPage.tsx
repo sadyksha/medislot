@@ -5,6 +5,7 @@ import { departmentsApi, doctorsApi, getApiErrorMessage, type DoctorPayload } fr
 import type { Department, DoctorProfile } from 'types';
 import { Badge, Button, Card, Input } from 'shared/components';
 import { DateOverridesPanel } from './DateOverridesPanel';
+import { DoctorLoginCard } from './DoctorLoginCard';
 import { WeeklyScheduleEditor } from './WeeklyScheduleEditor';
 
 type Feedback = { type: 'success' | 'error'; message: string } | null;
@@ -74,6 +75,7 @@ export function DoctorDetailPage() {
       </div>
 
       <ProfileForm doctor={doctor} onSaved={setDoctor} />
+      <DoctorLoginCard doctorId={doctor.id} />
       <WeeklyScheduleEditor doctorId={doctor.id} />
       <DateOverridesPanel doctorId={doctor.id} />
       <RemoveDoctor doctor={doctor} />
