@@ -147,11 +147,70 @@ Owner: Urja. Covers `/api/admin/doctors/:id/login`, `/api/doctor/bookings`, and 
 
 Known limitation: sessions are JWTs. A disabled or reset login keeps its current access token until that token expires. Its refresh token is revoked at once, so it cannot be renewed. A per-request check against the database is not in this slice.
 
+## 10. Master calendar
+
+Owner: Urja. Covers `GET /api/admin/calendar?date=YYYY-MM-DD` and the web screen `/admin/calendar`. Automated tests are in `apps/api/test/calendar.e2e-spec.ts`. The screen is read-only. Changes go through the bookings routes in section 6.
+
+| # | Criterion | Verification |
+|---|-----------|--------------|
+| C1 | With no date, the calendar shows today in the clinic timezone, with `isToday = true` | Auto (e2e) |
+| C2 | Every doctor in the clinic has a column. Another clinic's doctors do not appear. | Auto (e2e) |
+| C3 | Each column lists bookings and free times in time order. Each booking shows the patient, status, and reference. | Auto (e2e) |
+| C4 | A booked time is never offered as free | Auto (e2e) |
+| C5 | A cancelled booking's time appears as free again | Auto (e2e) |
+| C6 | Status counts exclude cancelled bookings | Auto (e2e) |
+| C7 | A deactivated doctor's bookings stay on the calendar, and the column is marked inactive | Auto (e2e) |
+| C8 | A past day shows its bookings, and no free times | Auto (e2e) |
+| C9 | A date that is not a real calendar day returns 400 | Auto (e2e) |
+| C10 | A doctor user gets 403 | Auto (e2e) |
+| C11 | "Show free times" hides free rows and keeps bookings. Previous, Next, and Today move the date. | Manual |
+
+Not in this slice: a week view, click-through from a booking to its detail, and drag-to-reschedule.
+
+
 ## 8. Known gaps (not in this slice)
 
 - Patient-side reschedule and cancel (Ramu's OTP lookup) will reuse the staff endpoints above. The patient flow is not built yet.
 - Notifications for cancel and reschedule are not sent yet.
 - Cancelling a booking that already has an invoice is not blocked yet. This needs the invoices branch merged, and the rule should be agreed with Ramu.
-- The master calendar is not built yet.
 - Attendance tests for doctor logins still link the login to the profile directly in the database. The login API is covered in section 9.
 - The Overview page and the public booking page are not changed by this slice.
+
+## 11. Audit trail viewer
+
+Owner: Urja. Covers `GET /api/admin/audit-logs` and the web screen `/admin/audit`. Automated tests are in `apps/api/test/audit.e2e-spec.ts` and `apps/api/src/modules/audit/audit-range.spec.ts`. The viewer is read-only. Entries are written by `recordAudit` in the same transaction as each change.
+
+| # | Criterion | Verification |
+|---|-----------|--------------|
+| U1 | With no range, the trail covers the last seven clinic days ending today | Auto (e2e) |
+| U2 | Entries are newest first, and each shows who did it (name and role) | Auto (e2e) |
+| U3 | The action filter returns only that action | Auto (e2e) |
+| U4 | A clinic never sees another clinic's entries | Auto (e2e) |
+| U5 | A login password never appears in an entry or response | Auto (e2e) |
+| U6 | Results are paged (default 25, maximum 100) with a total that counts every match | Auto (e2e) |
+| U7 | A reversed range, a range over 31 days, or a bad action name returns 400 | Auto (e2e) |
+| U8 | A date that is not a real calendar day returns 400 | Auto (e2e) |
+| U9 | A doctor user gets 403 | Auto (e2e) |
+| U10 | Day boundaries follow the clinic timezone (for example Nepal, UTC+5:45) | Auto (unit) |
+| U11 | Filter by type of change, the From and To dates, and paging work on the screen | Manual |
+
+Known limitation: the viewer lists entries but does not link a record to its screen yet. Entries for removed records keep their id.
+
+## 12. Patient directory
+
+Owner: Urja. Covers `GET /api/admin/patients` and `GET /api/admin/patients/:id`, and the web screen `/admin/patients`. Automated tests are in `apps/api/test/patients.e2e-spec.ts`. The directory is read-only: patients are created by bookings.
+
+| # | Criterion | Verification |
+|---|-----------|--------------|
+| P-D1 | The list shows only this clinic's patients, sorted by name | Auto (e2e) |
+| P-D2 | Visit counts and last visit skip cancelled bookings | Auto (e2e) |
+| P-D3 | Search matches part of the name or phone, case-insensitively | Auto (e2e) |
+| P-D4 | LIKE wildcards (`%`, `_`) in the search are treated as plain text | Auto (e2e) |
+| P-D5 | Results are paged, and the total counts every match | Auto (e2e) |
+| P-D6 | A page size over 100 returns 400 | Auto (e2e) |
+| P-D7 | A doctor login gets 403, and no token gets 401 | Auto (e2e) |
+| P-D8 | The detail view lists every booking, newest first, including cancelled ones | Auto (e2e) |
+| P-D9 | A patient from another clinic returns 404, and a non-UUID id returns 400 | Auto (e2e) |
+| P-D10 | Search, paging, and opening a patient show the right visits on the screen | Manual |
+
+Known limitation: the detail view shows the latest 50 bookings. The count still shows the full total.

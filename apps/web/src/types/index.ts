@@ -145,6 +145,140 @@ export interface DoctorLoginStatus {
   lastLoginAt: string | null;
 }
 
+export interface CalendarBookingBlock {
+  kind: 'booking';
+  /** Clinic-local "HH:mm" */
+  startTime: string;
+  endTime: string;
+  bookingId: string;
+  reference: string;
+  status: BookingStatus;
+  source: string;
+  patient: { fullName: string; phone: string } | null;
+}
+
+export interface CalendarFreeBlock {
+  kind: 'free';
+  startTime: string;
+  endTime: string;
+}
+
+export type CalendarBlock = CalendarBookingBlock | CalendarFreeBlock;
+
+export interface CalendarDoctor {
+  doctor: {
+    id: string;
+    fullName: string;
+    specialty: string;
+    isActive: boolean;
+    slotDurationMinutes: number;
+  };
+  blocks: CalendarBlock[];
+  bookingCount: number;
+  freeCount: number;
+}
+
+export interface CalendarResponse {
+  date: string;
+  timezone: string;
+  isToday: boolean;
+  counts: Record<BookingStatus, number>;
+  doctors: CalendarDoctor[];
+}
+
+export interface CalendarRangeBooking {
+  id: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  reference: string;
+  status: BookingStatus;
+  source: string;
+  doctorId: string;
+  doctorName: string;
+  specialty: string;
+  patient: { fullName: string; phone: string } | null;
+}
+
+export interface CalendarRangeDoctor {
+  id: string;
+  fullName: string;
+  specialty: string;
+  isActive: boolean;
+  slotDurationMinutes: number;
+}
+
+export interface CalendarRangeResponse {
+  from: string;
+  to: string;
+  today: string;
+  timezone: string;
+  counts: Record<BookingStatus, number>;
+  doctors: CalendarRangeDoctor[];
+  bookings: CalendarRangeBooking[];
+}
+
+export interface AuditLogItem {
+  id: string;
+  createdAt: string;
+  action: string;
+  actorRole: string;
+  actor: { id: string; fullName: string; email: string } | null;
+  entityType: string;
+  entityId: string;
+  metadata: Record<string, unknown> | null;
+  ipAddress: string | null;
+}
+
+export interface AuditListResponse {
+  from: string;
+  to: string;
+  timezone: string;
+  page: number;
+  pageSize: number;
+  total: number;
+  items: AuditLogItem[];
+}
+
+export interface PatientListItem {
+  id: string;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  createdAt: string;
+  visits: number;
+  lastVisitDate: string | null;
+}
+
+export interface PatientListResponse {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: PatientListItem[];
+}
+
+export interface PatientDetailResponse {
+  patient: {
+    id: string;
+    fullName: string;
+    phone: string;
+    email: string | null;
+    notes: string | null;
+    createdAt: string;
+  };
+  bookingTotal: number;
+  bookings: {
+    id: string;
+    reference: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    status: string;
+    source: string;
+    doctor: { id: string; fullName: string; specialty: string } | null;
+  }[];
+}
+
 export type OverrideType = 'day_off' | 'custom_hours' | 'blocked_slot';
 
 export interface DateOverride {

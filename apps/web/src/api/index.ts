@@ -2,10 +2,15 @@ import type {
   AttendanceDay,
   AttendanceListResponse,
   AttendanceStatus,
+  AuditListResponse,
   AuthUser,
+  PatientDetailResponse,
+  PatientListResponse,
   BookingListResponse,
   BookingRow,
   BookingStatus,
+  CalendarRangeResponse,
+  CalendarResponse,
   Clinic,
   ClinicStatus,
   ConflictingBooking,
@@ -214,11 +219,24 @@ export interface BookingListFilters {
   pageSize?: number;
 }
 
+export interface CreateAdminBookingInput {
+  doctorId: string;
+  date: string;
+  startTime: string;
+  patientName: string;
+  patientPhone: string;
+  patientEmail?: string;
+  source?: 'admin' | 'walk_in';
+  visitNotes?: string;
+}
+
 export const bookingsApi = {
   list: (filters: BookingListFilters) =>
     apiClient
       .get<BookingListResponse>('/admin/bookings', { params: filters })
       .then((r) => r.data),
+  create: (input: CreateAdminBookingInput) =>
+    apiClient.post<BookingRow>('/admin/bookings', input).then((r) => r.data),
   updateStatus: (id: string, status: BookingStatus) =>
     apiClient.patch<BookingRow>(`/admin/bookings/${id}/status`, { status }).then((r) => r.data),
   cancel: (id: string, reason: string) =>
@@ -227,6 +245,43 @@ export const bookingsApi = {
     apiClient
       .post<BookingRow>(`/admin/bookings/${id}/reschedule`, { date, startTime })
       .then((r) => r.data),
+};
+
+// ---------- Master calendar (clinic admin) ----------
+
+export const calendarApi = {
+  day: (date?: string) =>
+    apiClient
+      .get<CalendarResponse>('/admin/calendar', { params: date ? { date } : {} })
+      .then((r) => r.data),
+  range: (params: { from: string; to: string; doctorId?: string }) =>
+    apiClient
+      .get<CalendarRangeResponse>('/admin/calendar/range', { params })
+      .then((r) => r.data),
+};
+
+// ---------- Audit trail (clinic admin) ----------
+
+export interface AuditListFilters {
+  from?: string;
+  to?: string;
+  action?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export const auditApi = {
+  list: (filters: AuditListFilters) =>
+    apiClient.get<AuditListResponse>('/admin/audit-logs', { params: filters }).then((r) => r.data),
+};
+
+// ---------- Patient directory (clinic admin) ----------
+
+export const patientsApi = {
+  list: (params: { search?: string; page?: number; pageSize?: number }) =>
+    apiClient.get<PatientListResponse>('/admin/patients', { params }).then((r) => r.data),
+  get: (id: string) =>
+    apiClient.get<PatientDetailResponse>(`/admin/patients/${id}`).then((r) => r.data),
 };
 
 // ---------- Attendance (clinic admin) ----------

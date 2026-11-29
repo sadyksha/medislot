@@ -7,15 +7,15 @@ import {
 import { DataSource, EntityManager } from 'typeorm';
 import { recordAudit } from '../../common/audit/record-audit';
 import type { AuthUser } from '../../common/auth';
-import { Booking, Clinic, Doctor } from '../../database/entities';
-import { BookingStatus } from '../../database/enums';
+import { Booking, Clinic, Doctor, Patient } from '../../database/entities';
+import { BookingSource, BookingStatus } from '../../database/enums';
 import { findLinkedDoctor } from '../doctors/linked-doctor';
 import {
   ACTIVE_SLOT_INDEX,
   generateBookingReference,
   isDuplicateKeyError,
 } from '../public-booking/public-booking.service';
-import { clinicClock, parseClock, toDbClock } from '../slots/clock';
+import { clinicClock, isIsoDate, parseClock, toDbClock } from '../slots/clock';
 import { SlotsService } from '../slots/slots.service';
 import {
   canProgressTo,
@@ -26,6 +26,7 @@ import {
 } from './booking-rules';
 import {
   CancelBookingDto,
+  CreateAdminBookingDto,
   ListBookingsQueryDto,
   RescheduleBookingDto,
   UpdateBookingStatusDto,
@@ -159,6 +160,114 @@ export class BookingsService {
   async progressForDoctor(user: AuthUser, id: string, dto: UpdateBookingStatusDto, ip: string | null) {
     const doctor = await findLinkedDoctor(this.dataSource.manager, user);
     return this.updateStatus(user.clinicId!, id, dto, user, ip, doctor.id);
+  }
+
+  /**
+   * Creates a walk-in or admin booking directly on behalf of a patient.
+   * Uses the same doctor row lock and slot-availability check as public booking so double-booking
+   * is impossible.
+   */
+  async create(clinicId: string, dto: CreateAdminBookingDto, actor: AuthUser, ip: string | null) {
+    if (!isIsoDate(dto.date)) {
+      throw new BadRequestException('date must be a real calendar date (YYYY-MM-DD)');
+    }
+
+    const newId = await this.dataSource.transaction(async (manager) => {
+      const clinic = await this.findClinic(clinicId, manager);
+      const now = new Date();
+      const today = clinicClock(clinic.timezone, now).date;
+      if (isPastDate(dto.date, today)) {
+        throw new BadRequestException('Bookings cannot be created on a past date');
+      }
+
+      const doctor = await manager
+        .getRepository(Doctor)
+        .createQueryBuilder('d')
+        .setLock('pessimistic_write')
+        .where('d.id = :doctorId', { doctorId: dto.doctorId })
+        .andWhere('d.clinicId = :clinicId', { clinicId })
+        .getOne();
+      if (!doctor) throw new NotFoundException('Doctor not found');
+      if (!doctor.isActive) throw new ConflictException('This doctor is not accepting bookings');
+
+      const startMinute = parseClock(dto.startTime);
+      const day = await this.slotsService.getAvailability(manager, {
+        clinic,
+        doctor,
+        date: dto.date,
+        now,
+        lockBookings: true,
+      });
+      const slot = day.slots.find((s) => s.startMinute === startMinute);
+      if (!slot) throw new ConflictException(SLOT_TAKEN);
+
+      const phone = dto.patientPhone.trim();
+      const fullName = dto.patientName.trim();
+      const email = dto.patientEmail?.trim().toLowerCase() || null;
+
+      let patient = await manager.findOne(Patient, { where: { clinicId, phone } });
+      if (!patient) {
+        patient = await manager.save(
+          manager.create(Patient, { clinicId, fullName, phone, email, notes: null }),
+        );
+      } else {
+        let dirty = false;
+        if (fullName && patient.fullName !== fullName) {
+          patient.fullName = fullName;
+          dirty = true;
+        }
+        if (email && !patient.email) {
+          patient.email = email;
+          dirty = true;
+        }
+        if (dirty) await manager.save(patient);
+      }
+
+      const booking = manager.create(Booking, {
+        clinicId,
+        doctorId: doctor.id,
+        patientId: patient.id,
+        bookingReference: generateBookingReference(now.getUTCFullYear()),
+        bookingDate: dto.date,
+        startTime: toDbClock(slot.startMinute),
+        endTime: toDbClock(slot.endMinute),
+        status: BookingStatus.CONFIRMED,
+        source: dto.source ?? BookingSource.ADMIN,
+        visitNotes: dto.visitNotes?.trim() || null,
+        cancellationReason: null,
+        cancelledAt: null,
+        rescheduledFromId: null,
+        idempotencyKey: null,
+        createdByUserId: actor.id,
+      });
+
+      try {
+        await manager.save(booking);
+      } catch (err) {
+        if (isDuplicateKeyError(err, ACTIVE_SLOT_INDEX)) throw new ConflictException(SLOT_TAKEN);
+        throw err;
+      }
+
+      await recordAudit(manager, {
+        clinicId,
+        actor,
+        action: 'booking.created',
+        entityType: 'booking',
+        entityId: booking.id,
+        metadata: {
+          reference: booking.bookingReference,
+          doctorId: doctor.id,
+          date: booking.bookingDate,
+          startTime: booking.startTime,
+          source: booking.source,
+        },
+        ipAddress: ip,
+      });
+
+      return booking.id;
+    });
+
+    return this.get(clinicId, newId);
   }
 
   /** Cancels a confirmed booking. Its slot is released at once, because cancelled rows leave the slot index. */

@@ -18,6 +18,7 @@ import { UserRole } from '../../database/enums';
 import { BookingsService } from './bookings.service';
 import {
   CancelBookingDto,
+  CreateAdminBookingDto,
   ListBookingsQueryDto,
   RescheduleBookingDto,
   UpdateBookingStatusDto,
@@ -35,6 +36,16 @@ export class BookingsController {
   @ApiOperation({ summary: 'List bookings by day or date range, with filters and pagination' })
   list(@Query() query: ListBookingsQueryDto, @CurrentUser() user: AuthUser) {
     return this.bookingsService.list(user.clinicId!, query);
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Create a booking as clinic admin (walk-in or phone)' })
+  create(
+    @Body() dto: CreateAdminBookingDto,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ) {
+    return this.bookingsService.create(user.clinicId!, dto, user, req.ip ?? null);
   }
 
   @Get(':id')

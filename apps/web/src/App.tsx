@@ -11,6 +11,9 @@ import { DoctorsPage } from 'app/admin/doctors/DoctorsPage';
 import { DoctorDetailPage } from 'app/admin/doctors/DoctorDetailPage';
 import { BookingsPage } from 'app/admin/bookings/BookingsPage';
 import { AttendancePage } from 'app/admin/attendance/AttendancePage';
+import { CalendarPage } from 'app/admin/calendar/CalendarPage';
+import { AuditPage } from 'app/admin/audit/AuditPage';
+import { PatientsPage } from 'app/admin/patients/PatientsPage';
 import { DoctorPortalPage } from 'app/doctor-portal/DoctorPortalPage';
 import { PublicBookingPage } from 'app/public-booking/PublicBookingPage';
 
@@ -97,6 +100,9 @@ export function App() {
           <Route path="doctors/:doctorId" element={<DoctorDetailPage />} />
           <Route path="bookings" element={<BookingsPage />} />
           <Route path="attendance" element={<AttendancePage />} />
+          <Route path="calendar" element={<CalendarPage />} />
+          <Route path="audit" element={<AuditPage />} />
+          <Route path="patients" element={<PatientsPage />} />
         </Route>
 
         <Route
