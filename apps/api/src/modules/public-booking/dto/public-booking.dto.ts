@@ -45,13 +45,12 @@ export class PatientDetailsDto {
   @Matches(PHONE_PATTERN, { message: 'phone must be a valid phone number' })
   phone!: string;
 
-  @ApiPropertyOptional({ example: 'asha@example.com' })
-  // Forms often send "" for an empty optional field. Treat that the same as omitting it.
-  @Transform(({ value }) => (typeof value === 'string' && value.trim() === '' ? undefined : value))
-  @IsOptional()
+  // Required. Patients use this address to find their bookings later, with an emailed code.
+  @ApiProperty({ example: 'asha@example.com', description: 'Used to look up bookings with a one-time code' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   @IsEmail()
   @MaxLength(255)
-  email?: string;
+  email!: string;
 }
 
 export class CreatePublicBookingDto {

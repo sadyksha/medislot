@@ -99,7 +99,11 @@ describe('Public booking API (e2e, real HTTP + MySQL)', () => {
       doctorId,
       date,
       startTime,
-      patient: { fullName: name, phone: `+9779${Math.floor(10_000_000 + Math.random() * 89_999_999)}` },
+      patient: {
+        fullName: name,
+        phone: `+9779${Math.floor(10_000_000 + Math.random() * 89_999_999)}`,
+        email: `${randomUUID().slice(0, 8)}@test.local`,
+      },
       idempotencyKey: key,
     };
   }

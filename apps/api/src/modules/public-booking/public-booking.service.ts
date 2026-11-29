@@ -183,7 +183,7 @@ export class PublicBookingService {
           clinicId: clinic.id,
           fullName: dto.patient.fullName.trim(),
           phone,
-          email: dto.patient.email?.trim().toLowerCase() ?? null,
+          email: dto.patient.email.trim().toLowerCase(),
           notes: null,
         });
         await manager.save(patient);

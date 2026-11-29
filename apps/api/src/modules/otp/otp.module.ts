@@ -1,5 +1,9 @@
 import { Module } from '@nestjs/common';
+import { OtpService } from './otp.service';
 
-/** OTP verification for booking lookup, reschedule, and cancel (owner: Ramu). Placeholder. */
-@Module({})
+/** One-time codes for public patient lookup (owner: Ramu). */
+@Module({
+  providers: [OtpService],
+  exports: [OtpService],
+})
 export class OtpModule {}
