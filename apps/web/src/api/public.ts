@@ -45,7 +45,43 @@ export const publicApi = {
     publicClient
       .post<PatientBookingLookup>(`${base(slug)}/lookup/verify-code`, { email, code })
       .then((r) => r.data),
+
+  getBookingByReference: (slug: string, reference: string) =>
+    publicClient
+      .get<PublicBookingByReference>(`${base(slug)}/bookings/${encodeURIComponent(reference.trim())}`)
+      .then((r) => r.data),
+
+  cancelBookingByReference: (slug: string, reference: string, reason?: string) =>
+    publicClient
+      .post<PublicBookingByReference>(
+        `${base(slug)}/bookings/${encodeURIComponent(reference.trim())}/cancel`,
+        reason ? { reason } : {},
+      )
+      .then((r) => r.data),
+
+  rescheduleBookingByReference: (slug: string, reference: string, date: string, startTime: string) =>
+    publicClient
+      .post<PublicBookingByReference>(
+        `${base(slug)}/bookings/${encodeURIComponent(reference.trim())}/reschedule`,
+        { date, startTime },
+      )
+      .then((r) => r.data),
 };
+
+export interface PublicBookingByReference {
+  reference: string;
+  status: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  timezone: string;
+  visitNotes: string | null;
+  cancellationReason: string | null;
+  clinic: { name: string; slug: string };
+  doctor: { id: string; fullName: string; specialty: string } | null;
+  patient: { fullName: string } | null;
+  createdAt: string;
+}
 
 export interface LookupBooking {
   reference: string;

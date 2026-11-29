@@ -183,4 +183,60 @@ describe('Public booking API (e2e, real HTTP + MySQL)', () => {
     const reuse = await post(bookingBody('09:00', key));
     expect(reuse.status).toBe(409);
   });
+
+  it('looks up, cancels, and reschedules a booking by reference code', async () => {
+    // Look up an unknown reference -> 404
+    const missing = await fetch(`${baseUrl}/bookings/MS-2026-NOPE1`);
+    expect(missing.status).toBe(404);
+
+    // Find the confirmed booking at 09:30 from the previous test
+    const rows: { booking_reference: string }[] = await dataSource.query(
+      `SELECT booking_reference FROM bookings WHERE clinic_id = ? AND booking_date = ? AND start_time = '09:30:00' AND status = 'confirmed' LIMIT 1`,
+      [clinicId, date],
+    );
+    const ref0930 = rows[0].booking_reference;
+
+    const lookup = await fetch(`${baseUrl}/bookings/${ref0930.toLowerCase()}`);
+    expect(lookup.status).toBe(200);
+    const lookupBody = (await lookup.json()) as Record<string, any>;
+    expect(lookupBody.reference).toBe(ref0930);
+    expect(lookupBody.status).toBe('confirmed');
+
+    // Cancel 09:30 -> releases the slot
+    const cancelRes = await fetch(`${baseUrl}/bookings/${ref0930}/cancel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason: 'Changed my mind' }),
+    });
+    expect(cancelRes.status).toBe(201);
+    const cancelBody = (await cancelRes.json()) as Record<string, any>;
+    expect(cancelBody.status).toBe('cancelled');
+    expect(cancelBody.cancellationReason).toBe('Changed my mind');
+
+    // Second cancel -> 409
+    const cancelAgain = await fetch(`${baseUrl}/bookings/${ref0930}/cancel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    expect(cancelAgain.status).toBe(409);
+
+    // Reschedule the 10:00 booking into the now-free 09:30 slot
+    const rows1000: { booking_reference: string }[] = await dataSource.query(
+      `SELECT booking_reference FROM bookings WHERE clinic_id = ? AND booking_date = ? AND start_time = '10:00:00' AND status = 'confirmed' LIMIT 1`,
+      [clinicId, date],
+    );
+    const ref1000 = rows1000[0].booking_reference;
+
+    const resched = await fetch(`${baseUrl}/bookings/${ref1000}/reschedule`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date, startTime: '09:30' }),
+    });
+    expect(resched.status).toBe(201);
+    const reschedBody = (await resched.json()) as Record<string, any>;
+    expect(reschedBody.status).toBe('confirmed');
+    expect(reschedBody.startTime).toBe('09:30');
+    expect(reschedBody.reference).not.toBe(ref1000);
+  });
 });

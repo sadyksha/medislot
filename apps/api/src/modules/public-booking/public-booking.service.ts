@@ -23,7 +23,13 @@ import {
 import { clinicClock, formatClock, isIsoDate, parseClock, toDbClock } from '../slots/clock';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SlotsService } from '../slots/slots.service';
-import { CreatePublicBookingDto, DoctorsQueryDto, SlotsQueryDto } from './dto/public-booking.dto';
+import {
+  CreatePublicBookingDto,
+  DoctorsQueryDto,
+  PublicCancelBookingDto,
+  PublicRescheduleBookingDto,
+  SlotsQueryDto,
+} from './dto/public-booking.dto';
 
 /** Name of the generated-column unique index that enforces one active booking per slot. */
 export const ACTIVE_SLOT_INDEX = 'UQ_bookings_active_slot';
@@ -281,6 +287,275 @@ export class PublicBookingService {
         : null,
       createdAt: result.booking.createdAt,
       replayed: result.replayed,
+    };
+  }
+
+  async getBookingByReference(slug: string, reference: string) {
+    const clinic = await this.getPublicClinic(slug);
+    const normalizedRef = reference.trim().toUpperCase();
+
+    const booking = await this.dataSource.getRepository(Booking).findOne({
+      where: { clinicId: clinic.id, bookingReference: normalizedRef },
+      relations: { doctor: true, patient: true },
+    });
+    if (!booking) {
+      throw new NotFoundException('No booking found with that reference');
+    }
+
+    return this.toPublicBookingView(clinic, booking);
+  }
+
+  async cancelBookingByReference(
+    slug: string,
+    reference: string,
+    dto: PublicCancelBookingDto,
+    ipAddress: string | null,
+  ) {
+    const clinic = await this.getPublicClinic(slug);
+    const normalizedRef = reference.trim().toUpperCase();
+    const today = clinicClock(clinic.timezone, new Date()).date;
+
+    const cancelled = await this.dataSource.transaction(async (manager) => {
+      const booking = await manager
+        .getRepository(Booking)
+        .createQueryBuilder('b')
+        .setLock('pessimistic_write')
+        .leftJoinAndSelect('b.doctor', 'doctor')
+        .leftJoinAndSelect('b.patient', 'patient')
+        .where('b.clinicId = :clinicId', { clinicId: clinic.id })
+        .andWhere('b.bookingReference = :ref', { ref: normalizedRef })
+        .getOne();
+
+      if (!booking) {
+        throw new NotFoundException('No booking found with that reference');
+      }
+      if (booking.bookingDate < today) {
+        throw new ConflictException('Past bookings cannot be cancelled');
+      }
+      if (booking.status !== BookingStatus.CONFIRMED) {
+        throw new ConflictException(
+          `Only confirmed bookings can be cancelled. This booking is ${booking.status}.`,
+        );
+      }
+
+      const reason = dto.reason?.trim() || null;
+      booking.status = BookingStatus.CANCELLED;
+      booking.cancelledAt = new Date();
+      booking.cancellationReason = reason;
+      await manager.save(booking);
+
+      await manager.save(
+        manager.create(AuditLog, {
+          clinicId: clinic.id,
+          actorUserId: null,
+          actorRole: 'patient',
+          action: 'booking.cancelled',
+          entityType: 'booking',
+          entityId: booking.id,
+          metadata: {
+            reference: booking.bookingReference,
+            date: booking.bookingDate,
+            startTime: booking.startTime,
+            reason,
+          },
+          ipAddress,
+        }),
+      );
+
+      return booking;
+    });
+
+    if (cancelled.patient?.email) {
+      await this.notificationsService.sendBookingCancellation({
+        clinicId: clinic.id,
+        clinicName: clinic.name,
+        bookingId: cancelled.id,
+        bookingReference: cancelled.bookingReference,
+        bookingDate: cancelled.bookingDate,
+        startTime: formatClock(parseClock(cancelled.startTime)),
+        endTime: formatClock(parseClock(cancelled.endTime)),
+        timezone: clinic.timezone,
+        doctorName: cancelled.doctor?.fullName ?? 'Doctor',
+        patientName: cancelled.patient.fullName,
+        patientEmail: cancelled.patient.email,
+        reason: cancelled.cancellationReason,
+      });
+    }
+
+    return this.toPublicBookingView(clinic, cancelled);
+  }
+
+  async rescheduleBookingByReference(
+    slug: string,
+    reference: string,
+    dto: PublicRescheduleBookingDto,
+    ipAddress: string | null,
+  ) {
+    const clinic = await this.getPublicClinic(slug);
+    this.assertValidDate(dto.date);
+    const today = clinicClock(clinic.timezone, new Date()).date;
+    if (dto.date < today) {
+      throw new BadRequestException('Bookings cannot be moved to a past date');
+    }
+
+    const normalizedRef = reference.trim().toUpperCase();
+    const startMinute = parseClock(dto.startTime);
+    const newReference = generateBookingReference(new Date().getUTCFullYear());
+
+    const replacement = await this.dataSource.transaction(async (manager) => {
+      const probe = await manager.findOne(Booking, {
+        where: { clinicId: clinic.id, bookingReference: normalizedRef },
+        select: { id: true, doctorId: true },
+      });
+      if (!probe) {
+        throw new NotFoundException('No booking found with that reference');
+      }
+
+      // Lock doctor first, matching createBooking, to prevent deadlocks.
+      const doctor = await manager
+        .getRepository(Doctor)
+        .createQueryBuilder('d')
+        .setLock('pessimistic_write')
+        .where('d.id = :id', { id: probe.doctorId })
+        .andWhere('d.clinicId = :clinicId', { clinicId: clinic.id })
+        .getOne();
+      if (!doctor || !doctor.isActive) {
+        throw new ConflictException('This doctor is no longer accepting bookings');
+      }
+
+      const current = await manager
+        .getRepository(Booking)
+        .createQueryBuilder('b')
+        .setLock('pessimistic_write')
+        .leftJoinAndSelect('b.patient', 'patient')
+        .where('b.id = :id', { id: probe.id })
+        .andWhere('b.clinicId = :clinicId', { clinicId: clinic.id })
+        .getOne();
+
+      if (!current) {
+        throw new NotFoundException('No booking found with that reference');
+      }
+      if (current.bookingDate < today) {
+        throw new ConflictException('Past bookings cannot be rescheduled');
+      }
+      if (current.status !== BookingStatus.CONFIRMED) {
+        throw new ConflictException(
+          `Only confirmed bookings can be rescheduled. This booking is ${current.status}.`,
+        );
+      }
+
+      const day = await this.slotsService.getAvailability(manager, {
+        clinic,
+        doctor,
+        date: dto.date,
+        now: new Date(),
+        lockBookings: true,
+      });
+      const slot = day.slots.find((s) => s.startMinute === startMinute);
+      if (!slot) {
+        throw new ConflictException(
+          'This time slot is no longer available. Please choose another time.',
+        );
+      }
+
+      current.status = BookingStatus.CANCELLED;
+      current.cancelledAt = new Date();
+      current.cancellationReason = `Rescheduled to ${newReference}`;
+      await manager.save(current);
+
+      const created = manager.create(Booking, {
+        clinicId: clinic.id,
+        doctorId: doctor.id,
+        patientId: current.patientId,
+        bookingReference: newReference,
+        bookingDate: dto.date,
+        startTime: toDbClock(slot.startMinute),
+        endTime: toDbClock(slot.endMinute),
+        status: BookingStatus.CONFIRMED,
+        source: current.source,
+        visitNotes: current.visitNotes,
+        cancellationReason: null,
+        cancelledAt: null,
+        rescheduledFromId: current.id,
+        idempotencyKey: null,
+        createdByUserId: null,
+      });
+
+      try {
+        await manager.save(created);
+      } catch (err) {
+        if (isDuplicateKeyError(err, ACTIVE_SLOT_INDEX)) {
+          throw new ConflictException(
+            'This time slot is no longer available. Please choose another time.',
+          );
+        }
+        throw err;
+      }
+
+      await manager.save(
+        manager.create(AuditLog, {
+          clinicId: clinic.id,
+          actorUserId: null,
+          actorRole: 'patient',
+          action: 'booking.rescheduled',
+          entityType: 'booking',
+          entityId: created.id,
+          metadata: {
+            fromReference: current.bookingReference,
+            fromDate: current.bookingDate,
+            fromStartTime: current.startTime,
+            reference: created.bookingReference,
+            date: created.bookingDate,
+            startTime: created.startTime,
+          },
+          ipAddress,
+        }),
+      );
+
+      created.doctor = doctor;
+      created.patient = current.patient;
+      return created;
+    });
+
+    if (replacement.patient?.email) {
+      await this.notificationsService.sendBookingReschedule({
+        clinicId: clinic.id,
+        clinicName: clinic.name,
+        bookingId: replacement.id,
+        bookingReference: replacement.bookingReference,
+        bookingDate: replacement.bookingDate,
+        startTime: formatClock(parseClock(replacement.startTime)),
+        endTime: formatClock(parseClock(replacement.endTime)),
+        timezone: clinic.timezone,
+        doctorName: replacement.doctor?.fullName ?? 'Doctor',
+        patientName: replacement.patient.fullName,
+        patientEmail: replacement.patient.email,
+      });
+    }
+
+    return this.toPublicBookingView(clinic, replacement);
+  }
+
+  private toPublicBookingView(clinic: Clinic, booking: Booking) {
+    return {
+      reference: booking.bookingReference,
+      status: booking.status,
+      date: booking.bookingDate,
+      startTime: formatClock(parseClock(booking.startTime)),
+      endTime: formatClock(parseClock(booking.endTime)),
+      timezone: clinic.timezone,
+      visitNotes: booking.visitNotes,
+      cancellationReason: booking.cancellationReason,
+      clinic: { name: clinic.name, slug: clinic.slug },
+      doctor: booking.doctor
+        ? {
+            id: booking.doctor.id,
+            fullName: booking.doctor.fullName,
+            specialty: booking.doctor.specialty,
+          }
+        : null,
+      patient: booking.patient ? { fullName: booking.patient.fullName } : null,
+      createdAt: booking.createdAt,
     };
   }
 

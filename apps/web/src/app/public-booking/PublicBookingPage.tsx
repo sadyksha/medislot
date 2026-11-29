@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { SearchX } from 'lucide-react';
 import { Alert, Button, EmptyState, ProgressSteps } from '../../shared/components';
 import type {
@@ -13,6 +13,7 @@ import { getApiErrorMessage } from '../../api';
 import { getHttpStatus, publicApi } from '../../api/public';
 import { PublicHeader } from './PublicHeader';
 import { ConfirmationView } from './ConfirmationView';
+import { ManageByReferencePanel } from './ManageByReferencePanel';
 import { DoctorStep } from './steps/DoctorStep';
 import { DateStep } from './steps/DateStep';
 import { TimeStep } from './steps/TimeStep';
@@ -27,6 +28,16 @@ type PageStatus = 'loading' | 'ready' | 'missing' | 'error';
 
 export function PublicBookingPage() {
   const { slug = '', doctorSlug } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'manage' ? 'manage' : 'book';
+  const initialRef = searchParams.get('ref') ?? '';
+
+  const openTab = (tab: 'book' | 'manage', ref?: string) => {
+    const next = new URLSearchParams();
+    if (tab === 'manage') next.set('tab', 'manage');
+    if (ref) next.set('ref', ref);
+    setSearchParams(next, { replace: true });
+  };
 
   const [status, setStatus] = useState<PageStatus>('loading');
   const [attempt, setAttempt] = useState(0);
@@ -205,8 +216,48 @@ export function PublicBookingPage() {
 
   return (
     <Shell info={info}>
-      {confirmation ? (
-        <ConfirmationView booking={confirmation} clinicPhone={info.phone} onBookAnother={bookAnother} />
+      <div
+        role="tablist"
+        aria-label="Booking actions"
+        className="mb-6 grid grid-cols-2 rounded-[10px] border border-border bg-surface p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'book'}
+          onClick={() => openTab('book')}
+          className={`rounded-[7px] px-3 py-2 text-[14px] font-medium transition ${
+            activeTab === 'book'
+              ? 'bg-primary text-white shadow-xs'
+              : 'text-ink-secondary hover:text-ink'
+          }`}
+        >
+          Book appointment
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'manage'}
+          onClick={() => openTab('manage')}
+          className={`rounded-[7px] px-3 py-2 text-[14px] font-medium transition ${
+            activeTab === 'manage'
+              ? 'bg-primary text-white shadow-xs'
+              : 'text-ink-secondary hover:text-ink'
+          }`}
+        >
+          Manage booking
+        </button>
+      </div>
+
+      {activeTab === 'manage' ? (
+        <ManageByReferencePanel slug={slug} info={info} initialReference={initialRef} />
+      ) : confirmation ? (
+        <ConfirmationView
+          booking={confirmation}
+          clinicPhone={info.phone}
+          onBookAnother={bookAnother}
+          onManageBooking={(ref) => openTab('manage', ref)}
+        />
       ) : (
         <>
           <ProgressSteps steps={STEPS} current={step} />

@@ -10,9 +10,15 @@ interface ConfirmationViewProps {
   booking: PublicBookingConfirmation;
   clinicPhone: string | null;
   onBookAnother: () => void;
+  onManageBooking?: (reference: string) => void;
 }
 
-export function ConfirmationView({ booking, clinicPhone, onBookAnother }: ConfirmationViewProps) {
+export function ConfirmationView({
+  booking,
+  clinicPhone,
+  onBookAnother,
+  onManageBooking,
+}: ConfirmationViewProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // Move focus to the result so screen reader users hear the outcome straight away.
@@ -107,12 +113,22 @@ export function ConfirmationView({ booking, clinicPhone, onBookAnother }: Confir
         <Button variant="outline" size="lg" onClick={onBookAnother}>
           Book another appointment
         </Button>
-        <Link
-          to={`/${encodeURIComponent(booking.clinic.slug)}/manage`}
-          className="text-center text-[14px] font-medium text-primary underline"
-        >
-          Find my bookings
-        </Link>
+        {onManageBooking ? (
+          <button
+            type="button"
+            onClick={() => onManageBooking(booking.reference)}
+            className="text-center text-[14px] font-medium text-primary underline"
+          >
+            Reschedule or cancel
+          </button>
+        ) : (
+          <Link
+            to={`/${encodeURIComponent(booking.clinic.slug)}/book?tab=manage&ref=${encodeURIComponent(booking.reference)}`}
+            className="text-center text-[14px] font-medium text-primary underline"
+          >
+            Reschedule or cancel
+          </Link>
+        )}
       </div>
     </section>
   );

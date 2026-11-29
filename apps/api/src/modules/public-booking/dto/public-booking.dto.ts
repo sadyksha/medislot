@@ -86,3 +86,21 @@ export class CreatePublicBookingDto {
   @Length(8, 64)
   idempotencyKey!: string;
 }
+
+export class PublicCancelBookingDto {
+  @ApiPropertyOptional({ example: 'Schedule conflict' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  reason?: string;
+}
+
+export class PublicRescheduleBookingDto {
+  @ApiProperty({ example: '2026-12-05', description: 'New clinic-local date (YYYY-MM-DD)' })
+  @Matches(ISO_DATE_PATTERN, { message: 'date must be in YYYY-MM-DD format' })
+  date!: string;
+
+  @ApiProperty({ example: '10:30', description: 'New slot start, clinic-local (HH:mm)' })
+  @Matches(CLOCK_PATTERN, { message: 'startTime must be in HH:mm format' })
+  startTime!: string;
+}
