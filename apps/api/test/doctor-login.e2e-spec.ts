@@ -331,4 +331,68 @@ describe('Doctor portal logins: admin create, reset, and disable (e2e)', () => {
       expect(res.status).toBe(400);
     });
   });
+
+  describe('Doctor self-service settings (profile & password)', () => {
+    it('lets a doctor view and update their own public profile and change their password', async () => {
+      const docEmail = emailOf('self-service-doc');
+      const oldPass = 'DocPass123!';
+      const newPass = 'NewDocPass456!';
+
+      const createdDocRes = await call('POST', '/api/admin/doctors', {
+        token: adminToken,
+        body: { fullName: 'Dr Self Service', specialty: 'General', consultationFee: 500 },
+      });
+      expect(createdDocRes.status).toBe(201);
+      const createdDoc: string = createdDocRes.body.id;
+      const createdLogin = await call('POST', `/api/admin/doctors/${createdDoc}/login`, {
+        token: adminToken,
+        body: { email: docEmail, password: oldPass },
+      });
+      expect(createdLogin.status).toBe(201);
+
+      const signIn = await call('POST', '/api/auth/login', {
+        body: { email: docEmail, password: oldPass },
+      });
+      expect(signIn.status).toBe(200);
+      const docToken: string = signIn.body.accessToken;
+
+      const profile = await call('GET', '/api/doctor/profile', { token: docToken });
+      expect(profile.status).toBe(200);
+      expect(profile.body.fullName).toBe('Dr Self Service');
+      expect(profile.body.clinic.slug).toBeDefined();
+
+      const updated = await call('PATCH', '/api/doctor/profile', {
+        token: docToken,
+        body: {
+          education: 'MBBS, MD',
+          experienceYears: 9,
+          bio: 'Focused on family medicine.',
+        },
+      });
+      expect(updated.status).toBe(200);
+      expect(updated.body.education).toBe('MBBS, MD');
+      expect(updated.body.experienceYears).toBe(9);
+      expect(updated.body.bio).toBe('Focused on family medicine.');
+
+      // Wrong current password -> 401
+      const wrongPass = await call('PATCH', '/api/auth/password', {
+        token: docToken,
+        body: { currentPassword: 'WrongPassword!', newPassword: newPass },
+      });
+      expect(wrongPass.status).toBe(401);
+
+      // Valid password change -> 200 and new password works for login
+      const changed = await call('PATCH', '/api/auth/password', {
+        token: docToken,
+        body: { currentPassword: oldPass, newPassword: newPass },
+      });
+      expect(changed.status).toBe(200);
+      expect(changed.body.updated).toBe(true);
+
+      const relogin = await call('POST', '/api/auth/login', {
+        body: { email: docEmail, password: newPass },
+      });
+      expect(relogin.status).toBe(200);
+    });
+  });
 });

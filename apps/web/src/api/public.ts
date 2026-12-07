@@ -66,6 +66,14 @@ export const publicApi = {
         { date, startTime },
       )
       .then((r) => r.data),
+
+  chatAssistant: (slug: string, messages: Array<{ role: 'user' | 'assistant'; content: string }>) =>
+    publicClient
+      .post<{ reply: string; booking: PublicBookingConfirmation | null }>(
+        `${base(slug)}/assistant/chat`,
+        { messages },
+      )
+      .then((r) => r.data),
 };
 
 export interface PublicBookingByReference {

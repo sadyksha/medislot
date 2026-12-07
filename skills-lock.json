@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "skills": {
+    "report-writing": {
+      "source": "local",
+      "sourceType": "local",
+      "skillPath": "skills/report-writing/SKILL.md"
+    },
+    "medislot": {
+      "source": "local",
+      "sourceType": "local",
+      "skillPath": "skills/medislot/SKILL.md"
+    }
+  }
+}

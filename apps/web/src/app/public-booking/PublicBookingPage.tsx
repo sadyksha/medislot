@@ -14,6 +14,7 @@ import { getHttpStatus, publicApi } from '../../api/public';
 import { PublicHeader } from './PublicHeader';
 import { ConfirmationView } from './ConfirmationView';
 import { ManageByReferencePanel } from './ManageByReferencePanel';
+import { AssistantWidget } from './AssistantWidget';
 import { DoctorStep } from './steps/DoctorStep';
 import { DateStep } from './steps/DateStep';
 import { TimeStep } from './steps/TimeStep';
@@ -330,6 +331,7 @@ export function PublicBookingPage() {
           </div>
         </>
       )}
+      <AssistantWidget slug={slug} info={info} />
     </Shell>
   );
 }

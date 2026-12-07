@@ -1,5 +1,11 @@
 import { Module } from '@nestjs/common';
+import { PublicBookingModule } from '../public-booking/public-booking.module';
+import { AssistantController } from './assistant.controller';
+import { AssistantService } from './assistant.service';
 
-/** AI booking assistant, lowest priority (owner: Ramu). Placeholder: add code in this folder. */
-@Module({})
+@Module({
+  imports: [PublicBookingModule],
+  controllers: [AssistantController],
+  providers: [AssistantService],
+})
 export class AssistantModule {}

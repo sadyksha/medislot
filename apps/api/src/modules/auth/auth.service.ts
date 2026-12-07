@@ -6,8 +6,9 @@ import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { IsNull, Repository } from 'typeorm';
 import { AuthUser } from '../../common/auth';
-import { Clinic, RefreshToken, User } from '../../database/entities';
+import { AuditLog, Clinic, RefreshToken, User } from '../../database/entities';
 import { ClinicStatus } from '../../database/enums';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 
 @Injectable()
@@ -19,6 +20,8 @@ export class AuthService {
     private readonly clinicRepo: Repository<Clinic>,
     @InjectRepository(RefreshToken)
     private readonly refreshTokenRepo: Repository<RefreshToken>,
+    @InjectRepository(AuditLog)
+    private readonly auditRepo: Repository<AuditLog>,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
   ) {}
@@ -181,5 +184,41 @@ export class AuthService {
           }
         : null,
     };
+  }
+
+  async changePassword(authUser: AuthUser, dto: ChangePasswordDto, ipAddress: string | null) {
+    const user = await this.userRepo.findOne({ where: { id: authUser.id } });
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('User not found or inactive');
+    }
+
+    const matches = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    if (!matches) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
+    user.passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    await this.userRepo.save(user);
+
+    // Revoke existing refresh tokens so other sessions must sign in with the new password.
+    await this.refreshTokenRepo.update(
+      { userId: user.id, revokedAt: IsNull() },
+      { revokedAt: new Date() },
+    );
+
+    await this.auditRepo.save(
+      this.auditRepo.create({
+        clinicId: user.clinicId,
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: 'auth.password_changed',
+        entityType: 'user',
+        entityId: user.id,
+        metadata: null,
+        ipAddress,
+      }),
+    );
+
+    return { updated: true };
   }
 }

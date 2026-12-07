@@ -10,5 +10,6 @@ import { PublicBookingService } from './public-booking.service';
   imports: [TypeOrmModule.forFeature([Clinic, Doctor]), SlotsModule, NotificationsModule],
   controllers: [PublicBookingController],
   providers: [PublicBookingService],
+  exports: [PublicBookingService],
 })
 export class PublicBookingModule {}

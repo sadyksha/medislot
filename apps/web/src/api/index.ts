@@ -68,6 +68,10 @@ export const authApi = {
   me: () => apiClient.get<AuthUser>('/auth/me').then((r) => r.data),
   logout: (refreshToken: string) =>
     apiClient.post('/auth/logout', { refreshToken }).then((r) => r.data),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    apiClient
+      .patch<{ updated: boolean }>('/auth/password', { currentPassword, newPassword })
+      .then((r) => r.data),
 };
 
 export const superAdminApi = {
@@ -309,9 +313,21 @@ export interface GeoPoint {
   lng: number;
 }
 
+export interface DoctorBookingsFilters {
+  date?: string;
+  from?: string;
+  to?: string;
+  status?: BookingStatus;
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}
+
 export const doctorPortalApi = {
-  bookings: (date: string) =>
-    apiClient.get<BookingListResponse>('/doctor/bookings', { params: { date } }).then((r) => r.data),
+  bookings: (filters: string | DoctorBookingsFilters) => {
+    const params = typeof filters === 'string' ? { date: filters } : filters;
+    return apiClient.get<BookingListResponse>('/doctor/bookings', { params }).then((r) => r.data);
+  },
   progressBooking: (id: string, status: BookingStatus) =>
     apiClient.patch<BookingRow>(`/doctor/bookings/${id}/status`, { status }).then((r) => r.data),
   history: (from: string, to: string) =>
@@ -322,7 +338,33 @@ export const doctorPortalApi = {
     apiClient.post<AttendanceDay>('/doctor/attendance/check-in', point).then((r) => r.data),
   checkOut: (point: GeoPoint) =>
     apiClient.post<AttendanceDay>('/doctor/attendance/check-out', point).then((r) => r.data),
+  getProfile: () =>
+    apiClient.get<DoctorPortalProfile>('/doctor/profile').then((r) => r.data),
+  updateProfile: (payload: {
+    education?: string | null;
+    experienceYears?: number | null;
+    bio?: string | null;
+  }) => apiClient.patch<DoctorPortalProfile>('/doctor/profile', payload).then((r) => r.data),
 };
+
+export interface DoctorPortalProfile {
+  id: string;
+  fullName: string;
+  slug: string;
+  specialty: string;
+  department: { id: string; name: string } | null;
+  consultationFee: string;
+  slotDurationMinutes: number;
+  education: string | null;
+  experienceYears: number | null;
+  bio: string | null;
+  clinic: {
+    name: string;
+    slug: string;
+    currency: string;
+    timezone: string;
+  };
+}
 
 // ---------- Invoicing & earnings (clinic admin) ----------
 

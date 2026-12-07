@@ -1,0 +1,51 @@
+# Dependencies & caches
+node_modules
+**/node_modules
+.pnpm-store
+.turbo
+.cache
+.eslintcache
+.vite
+
+# Build outputs (rebuilt inside the image)
+dist
+**/dist
+build
+coverage
+*.tsbuildinfo
+
+# Git & IDE
+.git
+.github
+.cursor
+.vscode
+.idea
+**/.DS_Store
+
+# Env & secrets (compose injects runtime env)
+.env
+.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+
+# Local-only / docs not needed in images
+docs.md
+handoff.md
+script.sh
+docs
+*.md
+
+# Tests (not needed for runtime images)
+**/test
+**/*.spec.ts
+**/*.e2e-spec.ts
+**/coverage
+playwright-report
+test-results
+
+# Agent / skill tooling
+.agents
+skills-lock.json

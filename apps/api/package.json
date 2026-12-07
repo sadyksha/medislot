@@ -16,7 +16,7 @@
     "migration:run": "pnpm run typeorm -- migration:run",
     "migration:revert": "pnpm run typeorm -- migration:revert",
     "seed": "ts-node -r tsconfig-paths/register src/database/seeds/seed.ts",
-    "seed:demo": "ts-node -r tsconfig-paths/register src/database/seeds/demo-doctors.seed.ts",
+    "seed:demo": "ts-node -r tsconfig-paths/register src/database/seeds/demo.seed.ts",
     "test": "jest",
     "test:e2e": "jest --roots test --testRegex \\.e2e-spec\\.ts$ --runInBand"
   },

@@ -4,7 +4,7 @@ MediSlot is a multi-tenant clinic management and online appointment booking plat
 
 ---
 
-## Features (planned)
+## Features
 
 - **Super Admin:** onboard clinics, provision clinic admins, control clinic status (demo, active, blocked)
 - **Clinic Admin:** doctors, departments, weekly schedules, date overrides, master calendar, bookings, invoices, patients, audit trail
@@ -23,7 +23,7 @@ See [`requirement.md`](./requirement.md) for the full scope.
 | Backend | NestJS, TypeScript, TypeORM, JWT, Swagger |
 | Database | MySQL 8.0 |
 | Monorepo | pnpm workspaces + Turborepo |
-| Local infra | Docker Compose |
+| Containers | Docker Compose (`dev` = MySQL only, `staging` = MySQL + API + Web) |
 
 ---
 
@@ -32,24 +32,31 @@ See [`requirement.md`](./requirement.md) for the full scope.
 ```text
 medislot/
 ├── apps/
-│   ├── api/          # NestJS backend (@medislot/api)
-│   └── web/          # React + Vite frontend (@medislot/web)
+│   ├── api/                       # NestJS backend (@medislot/api)
+│   │   ├── Dockerfile             # Multi-stage API image
+│   │   └── docker-entrypoint.sh   # Wait for MySQL, optional seed
+│   └── web/                       # React + Vite frontend (@medislot/web)
+│       ├── Dockerfile             # Multi-stage SPA → nginx image
+│       └── nginx.conf             # SPA + /api reverse proxy
 ├── packages/
-│   └── shared/       # Shared types, enums, and contracts (@medislot/shared)
+│   └── shared/                    # Shared types, enums, and contracts
 ├── docs/
 │   ├── schema.md                  # Database schema and ERD
 │   ├── front-end-design-system.md # Design tokens and components
 │   └── team-split.md              # Team ownership and delivery plan
-├── docker-compose.yml             # MySQL service for local development
-├── requirement.md                 # Project requirements
-└── turbo.json                     # Turborepo pipeline
+├── docker-compose.yml             # Default → includes staging
+├── docker-compose.staging.yml     # Staging: MySQL + API + Web
+├── docker-compose.dev.yml         # Dev: MySQL only
+├── .env.example                   # Root env for Compose
+├── requirement.md
+└── turbo.json
 ```
 
 ---
 
 ## Prerequisites
 
-- Node.js 20 or newer
+- Node.js **22.13+** (required by pnpm 11)
 - pnpm 11 (`packageManager` is pinned in `package.json`)
 - Docker and Docker Compose
 
@@ -57,15 +64,73 @@ medislot/
 
 ## Getting Started
 
-### 1. Install dependencies
+### Option A — Staging full stack (recommended for demo)
+
+Uses `docker-compose.staging.yml`. Builds and runs **MySQL + API + Web** in containers.
+
+On `up`, startup order is:
+
+1. MySQL becomes healthy
+2. API waits for MySQL, seeds Super Admin (`RUN_SEED=true`) and the full demo dataset (`RUN_DEMO_SEED=true`), then starts
+3. Web (nginx) starts after the API is healthy and proxies `/api` to the API
+
+```bash
+cp .env.example .env
+pnpm docker:up
+# aliases: pnpm staging:up
+# raw:     docker compose -f docker-compose.staging.yml up -d --build
+```
+
+| Service | URL / port |
+|---|---|
+| Web | http://localhost:8080 |
+| API | http://localhost:3001/api |
+| Swagger | http://localhost:3001/api/docs |
+| MySQL (host) | `localhost:3307` (`STAGING_DB_PORT`) |
+
+#### Demo logins (seeded automatically)
+
+| Role | Email | Password | Where |
+|---|---|---|---|
+| Super Admin | `superadmin@medislot.com` | `ChangeMe123!` | `/login` → Super Admin |
+| Clinic Admin | `admin@city-clinic.demo` | `DemoPass123!` | `/login` → Admin |
+| Doctor (Emily Watson) | `emily@city-clinic.demo` | `DemoPass123!` | `/login` → Doctor portal |
+| Doctor (James Patel) | `james@city-clinic.demo` | `DemoPass123!` | `/login` → Doctor portal |
+
+#### Demo patient flows
+
+| What | URL / value |
+|---|---|
+| Public booking | http://localhost:8080/city-clinic/book |
+| Manage booking | http://localhost:8080/city-clinic/manage — try reference `MS-DEMO-0003` |
+| Sample invoice | `INV-DEMO-0001` (paid, GBP) / `INV-DEMO-0002` (unpaid) |
+| Check-in geofence | Harley Street, London `51.5205, -0.1470` (200 m radius) |
+
+The UK-flavoured demo seed is idempotent and creates City Health Clinic (GBP, `Europe/London`), departments, weekly schedules, a day-off override, patients, mixed booking statuses, attendance rows, plus extra clinics (`edinburgh-wellness` demo, `manchester-road` blocked) for the Super Admin directory.
+
+Useful commands:
+
+```bash
+pnpm docker:logs    # follow staging logs
+pnpm docker:seed    # re-run Super Admin + full demo seed
+pnpm docker:down    # stop staging stack
+```
+
+`docker compose up` (without `-f`) also starts staging, because `docker-compose.yml` includes the staging file.
+
+---
+
+### Option B — Local Node apps + Docker MySQL
+
+Uses `docker-compose.dev.yml` for **MySQL only**. Run the API and web on the host with pnpm.
+
+#### 1. Install dependencies
 
 ```bash
 pnpm install
 ```
 
-### 2. Configure environment variables
-
-Copy the example files and adjust values as needed:
+#### 2. Configure environment variables
 
 ```bash
 cp .env.example .env
@@ -73,124 +138,151 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
 ```
 
-Key variables are documented in the sections below. Never commit real `.env` files.
+Never commit real `.env` files.
 
-### 3. Start MySQL
+#### 3. Start MySQL (dev compose)
 
 ```bash
 pnpm db:up
+# raw: docker compose -f docker-compose.dev.yml up -d
 ```
 
-Stop it with `pnpm db:down`, and follow logs with `pnpm db:logs`.
+MySQL is published on `localhost:3306`. Stop with `pnpm db:down`; logs with `pnpm db:logs`.
 
-### 4. Create the schema and seed the Super Admin
+Dev and staging use **separate Compose projects, volumes, and host ports**, so they can run at the same time without clashing (`3306` vs `3307`).
 
-The API syncs the schema on startup when `DB_SYNCHRONIZE=true`. The seed script also syncs the schema, then creates or updates the Super Admin account from environment variables:
+#### 4. Seed Super Admin + demo data
+
+The API syncs the schema on startup when `DB_SYNCHRONIZE=true`.
 
 ```bash
-pnpm --filter @medislot/api seed
+pnpm --filter @medislot/api seed        # Super Admin only
+pnpm --filter @medislot/api seed:demo   # full demo clinic, doctors, bookings, invoices, …
 ```
 
-The seed is idempotent. Running it again updates the existing Super Admin instead of creating a duplicate.
+Both seeds are idempotent. After `seed:demo`, use the same demo logins listed under Option A.
 
-### 5. Run the apps
-
-Run everything through Turborepo:
+#### 5. Run the apps
 
 ```bash
 pnpm dev
 ```
 
-Or run one app at a time:
+Or one app at a time:
 
 ```bash
-pnpm dev:api    # API on http://localhost:3001/api
-pnpm dev:web    # Web on http://localhost:5173
+pnpm dev:api    # http://localhost:3001/api
+pnpm dev:web    # http://localhost:5173
 ```
 
-Swagger docs are served at `http://localhost:3001/api/docs`.
+Swagger: http://localhost:3001/api/docs
+
+---
+
+## Docker Compose overview
+
+| File | Project name | Services | Typical use |
+|---|---|---|---|
+| `docker-compose.dev.yml` | `medislot-dev` | `mysql` | Day-to-day coding with `pnpm dev` |
+| `docker-compose.staging.yml` | `medislot-staging` | `mysql`, `api`, `web` | Demo / full-stack container run |
+| `docker-compose.yml` | (includes staging) | same as staging | Default `docker compose up` |
+
+Images:
+
+| Dockerfile | Image tag (staging) | Notes |
+|---|---|---|
+| `apps/api/Dockerfile` | `medislot-api:staging` | Node 22, pnpm build + `deploy`, entrypoint waits for DB |
+| `apps/web/Dockerfile` | `medislot-web:staging` | Vite production build served by nginx 1.27 |
+
+In staging, the browser talks to the web container; nginx proxies `/api/*` to `api:3001`, so the SPA keeps using relative `/api` paths.
 
 ---
 
 ## Environment Variables
 
-### Root (`.env`) — Docker MySQL
+### Root (`.env`) — Docker Compose
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DB_HOST` | `127.0.0.1` | MySQL host |
-| `DB_PORT` | `3306` | MySQL port |
+| `DB_HOST` | `127.0.0.1` | MySQL host for local Node (`mysql` inside staging) |
+| `DB_PORT` | `3306` | Host port for **dev** MySQL |
 | `DB_NAME` | `medislot` | Database name |
 | `DB_USERNAME` | `medislot` | Application DB user |
 | `DB_PASSWORD` | `medislot` | Application DB password |
-| `DB_ROOT_PASSWORD` | `rootpassword` | MySQL root password (container only) |
+| `DB_ROOT_PASSWORD` | `rootpassword` | MySQL root password |
+| `STAGING_DB_PORT` | `3307` | Host port for **staging** MySQL |
+| `API_PORT` | `3001` | Host port for staging API |
+| `WEB_PORT` | `8080` | Host port for staging web |
+| `RUN_SEED` | `true` | Seed Super Admin when staging API starts |
+| `RUN_DEMO_SEED` | `true` | Seed full demo dataset on staging API start |
+| `DEMO_CLINIC_SLUG` | `city-clinic` | Primary demo clinic slug |
+| `DEMO_PASSWORD` | `DemoPass123!` | Shared password for demo clinic admin + doctors |
+| `JWT_SECRET` | (dev default) | JWT signing secret for staging API |
+| `CORS_ORIGIN` | staging web origins | Allowed browser origins for staging API |
+| `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` | see `.env.example` | Seeded Super Admin login |
 
-### API (`apps/api/.env`)
+### API (`apps/api/.env`) — local Node only
 
 | Variable | Example | Purpose |
 |---|---|---|
 | `SERVER_PORT` | `3001` | API port |
-| `NODE_ENV` | `development` | Runtime environment (`production` requires an explicit `JWT_SECRET`) |
-| `CORS_ORIGIN` | `*` | Allowed origins (comma-separated list, or `*` for local development) |
+| `NODE_ENV` | `development` | Runtime (`production` requires an explicit `JWT_SECRET`) |
+| `CORS_ORIGIN` | `*` | Allowed origins (comma-separated, or `*`) |
 | `JWT_SECRET` | `change-me` | JWT signing secret |
 | `JWT_EXPIRES_IN` | `15m` | Access token lifetime |
-| `JWT_REFRESH_EXPIRES_IN_DAYS` | `7` | Rotating refresh token lifetime in days |
-| `DB_*` | see above | Database connection |
-| `DB_SYNCHRONIZE` | `true` | Auto-sync schema (development only; use migrations in production) |
+| `JWT_REFRESH_EXPIRES_IN_DAYS` | `7` | Refresh token lifetime (days) |
+| `DB_*` | see root table | Database connection (`DB_HOST=127.0.0.1` with `pnpm db:up`) |
+| `DB_SYNCHRONIZE` | `true` | Auto-sync schema (dev only) |
 | `DB_LOGGING` | `false` | Log SQL queries |
-| `SUPER_ADMIN_NAME` | `MediSlot Super Admin` | Seeded Super Admin display name |
-| `SUPER_ADMIN_EMAIL` | `superadmin@medislot.com` | Seeded Super Admin login email |
-| `SUPER_ADMIN_PASSWORD` | `********` | Seeded Super Admin password (set your own, never commit it) |
-| `RATE_LIMIT_ENABLED` | `true` | Set to `false` to disable rate limiting (used by the e2e tests) |
-| `RATE_LIMIT_DEFAULT_PER_MINUTE` | `300` | Global per-IP request ceiling. Login is 10/min, refresh 30/min, public booking 10/min |
-| `DEMO_CLINIC_SLUG` | `city-clinic` | Clinic that receives the demo doctors (`seed:demo` only) |
+| `SUPER_ADMIN_*` | see `.env.example` | Seeded Super Admin |
+| `RATE_LIMIT_ENABLED` | `true` | Set `false` for e2e tests |
+| `RATE_LIMIT_DEFAULT_PER_MINUTE` | `300` | Global per-IP ceiling |
+| `DEMO_CLINIC_SLUG` | `city-clinic` | Target clinic for `seed:demo` |
+| `MAILJET_*` / `SMTP_*` | empty | Email (codes log to console when unset) |
+| `GROQ_API_KEY` | empty | Optional AI assistant |
 
-### Web (`apps/web/.env`)
+### Web (`apps/web/.env`) — local Node only
 
 | Variable | Example | Purpose |
 |---|---|---|
 | `VITE_DEV_PORT` | `5173` | Vite dev server port |
-| `VITE_API_PROXY_TARGET` | `http://127.0.0.1:3001` | API proxy target |
+| `VITE_API_PROXY_TARGET` | `http://127.0.0.1:3001` | Dev proxy target for `/api` |
 
 ---
 
 ## Available Scripts
 
-Run from the repository root:
-
 | Script | Description |
 |---|---|
 | `pnpm dev` | Start all apps in watch mode |
-| `pnpm dev:api` | Start the API only |
-| `pnpm dev:web` | Start the web app only |
-| `pnpm build` | Build all packages and apps |
-| `pnpm lint` | Lint all packages and apps |
-| `pnpm typecheck` | Type-check all packages and apps |
-| `pnpm db:up` / `pnpm db:down` | Start / stop MySQL in Docker |
-| `pnpm db:logs` | Follow MySQL logs |
+| `pnpm dev:api` / `pnpm dev:web` | Start one app |
+| `pnpm build` / `pnpm lint` / `pnpm typecheck` | Build, lint, type-check |
+| `pnpm db:up` / `pnpm db:down` / `pnpm db:logs` | Dev MySQL only (`docker-compose.dev.yml`) |
+| `pnpm docker:up` / `pnpm staging:up` | Build and run staging stack |
+| `pnpm docker:down` / `pnpm staging:down` | Stop staging stack |
+| `pnpm docker:logs` / `pnpm staging:logs` | Follow staging logs |
+| `pnpm docker:seed` | Re-run Super Admin + full demo seed in staging |
 
-API-specific scripts (run with `pnpm --filter @medislot/api <script>`):
+API scripts (`pnpm --filter @medislot/api <script>`):
 
 | Script | Description |
 |---|---|
-| `seed` | Sync schema and create or update the Super Admin |
-| `seed:demo` | Add two demo doctors with weekly schedules to `DEMO_CLINIC_SLUG` (idempotent; interim until the Doctors module lands) |
-| `test` | Unit tests (slot engine, validators, scheduling, attendance, booking, invoice, and audit rules) |
-| `test:e2e` | End-to-end tests against MySQL: auth, roles, tenant isolation, rate limiting, public booking concurrency/idempotency, doctors, schedules, attendance, calendar, bookings, invoices, patients, and audit logs. Needs the DB running. |
-| `migration:generate` | Generate a TypeORM migration |
-| `migration:run` | Run pending migrations |
-| `migration:revert` | Revert the last migration |
+| `seed` | Sync schema and create/update Super Admin |
+| `seed:demo` | Full demo dataset (clinic, admins, doctors, schedules, bookings, invoices, attendance) |
+| `test` | Unit tests |
+| `test:e2e` | MySQL e2e suites (DB must be running) |
+| `migration:generate` / `migration:run` / `migration:revert` | TypeORM migrations |
 
 ---
 
 ## Database
 
-- Schema and relationships: [`docs/schema.md`](./docs/schema.md), including the ERD
-- ORM: TypeORM entities live in `apps/api/src/database/entities/`
+- Schema and ERD: [`docs/schema.md`](./docs/schema.md)
+- Entities: `apps/api/src/database/entities/`
 - Enums: `apps/api/src/database/enums.ts`
 - Seeds: `apps/api/src/database/seeds/`
 
-The schema is expected to change as features are built. Update `docs/schema.md` whenever an entity changes.
+Update `docs/schema.md` whenever an entity changes.
 
 ---
 
@@ -205,4 +297,4 @@ Sadiksha (Platform & Booking Core), Urja (Doctors, Scheduling & Attendance, QA L
 1. Create a feature branch from `main` for each issue.
 2. Keep commits focused and use clear messages.
 3. Open a pull request and get at least one review before merging.
-4. Run `pnpm lint`, `pnpm typecheck`, and `pnpm build` before pushing. GitHub Actions (`.github/workflows/ci.yml`) runs these checks plus the API unit and MySQL e2e test suites on every push and pull request to `main`.
+4. Run `pnpm lint`, `pnpm typecheck`, and `pnpm build` before pushing. GitHub Actions (`.github/workflows/ci.yml`) runs these checks plus the API unit and MySQL e2e suites on every push and pull request to `main`.

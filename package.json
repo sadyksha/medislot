@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@11.15.1",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "scripts": {
     "dev": "turbo run dev",
@@ -13,9 +13,16 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "clean": "turbo run clean",
-    "db:up": "docker compose up -d mysql",
-    "db:down": "docker compose down",
-    "db:logs": "docker compose logs -f mysql"
+    "db:up": "docker compose -f docker-compose.dev.yml up -d",
+    "db:down": "docker compose -f docker-compose.dev.yml down",
+    "db:logs": "docker compose -f docker-compose.dev.yml logs -f",
+    "docker:up": "docker compose -f docker-compose.staging.yml up -d --build",
+    "docker:down": "docker compose -f docker-compose.staging.yml down",
+    "docker:logs": "docker compose -f docker-compose.staging.yml logs -f",
+    "docker:seed": "docker compose -f docker-compose.staging.yml run --rm -e RUN_SEED=true -e RUN_DEMO_SEED=true api sh -c 'node dist/database/seeds/seed.js && node dist/database/seeds/demo.seed.js'",
+    "staging:up": "pnpm docker:up",
+    "staging:down": "pnpm docker:down",
+    "staging:logs": "pnpm docker:logs"
   },
   "devDependencies": {
     "turbo": "^2.5.4",

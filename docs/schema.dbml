@@ -1,0 +1,317 @@
+// MediSlot — MySQL 8.0 schema (DBML for dbdiagram.io)
+// Docs: https://dbml.dbdiagram.io/docs
+
+Table clinics {
+  id char(36) [pk, note: 'UUID']
+  name varchar(150) [not null]
+  slug varchar(100) [not null, unique, note: 'Public URL /:slug/book']
+  status varchar [not null, default: 'demo', note: 'demo | active | blocked']
+  address varchar(255)
+  phone varchar(40)
+  timezone varchar(64) [not null, default: 'UTC', note: 'IANA e.g. Europe/London']
+  working_days json [not null, note: 'Weekday numbers 0=Sun..6=Sat']
+  currency varchar(10) [not null, default: 'GBP']
+  latitude decimal(10,7)
+  longitude decimal(10,7)
+  attendance_radius_meters int [not null, default: 150]
+  theme_primary_color varchar(20)
+  theme_accent_color varchar(20)
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime [note: 'Soft delete']
+}
+
+Table users {
+  id char(36) [pk]
+  clinic_id char(36) [note: 'NULL for super_admin']
+  full_name varchar(150) [not null]
+  email varchar(255) [not null, unique]
+  password_hash varchar(255) [not null]
+  role varchar [not null, note: 'super_admin | clinic_admin | doctor']
+  is_active boolean [not null, default: true]
+  last_login_at datetime
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table departments {
+  id char(36) [pk]
+  clinic_id char(36) [not null]
+  name varchar(120) [not null, note: 'Unique per clinic']
+  description varchar(255)
+  is_active boolean [not null, default: true]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+
+  indexes {
+    (clinic_id, name) [unique]
+  }
+}
+
+Table doctors {
+  id char(36) [pk]
+  clinic_id char(36) [not null]
+  user_id char(36) [unique, note: 'Optional Doctor Portal login']
+  department_id char(36)
+  full_name varchar(150) [not null]
+  slug varchar(100) [not null, note: 'Unique per clinic']
+  specialty varchar(120) [not null]
+  consultation_fee decimal(10,2) [not null, default: 0]
+  education varchar(255)
+  experience_years smallint
+  bio text
+  slot_duration_minutes smallint [not null, default: 30]
+  is_active boolean [not null, default: true]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+
+  indexes {
+    (clinic_id, slug) [unique]
+  }
+}
+
+Table doctor_schedules {
+  id char(36) [pk]
+  clinic_id char(36) [not null]
+  doctor_id char(36) [not null]
+  day_of_week tinyint [not null, note: '0=Sun .. 6=Sat']
+  start_time time [not null, note: 'Clinic-local']
+  end_time time [not null, note: 'Clinic-local']
+  slot_duration_minutes smallint [note: 'Optional override']
+  is_active boolean [not null, default: true]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table doctor_schedule_overrides {
+  id char(36) [pk]
+  clinic_id char(36) [not null]
+  doctor_id char(36) [not null]
+  override_date date [not null]
+  type varchar [not null, note: 'day_off | custom_hours | blocked_slot']
+  start_time time
+  end_time time
+  reason varchar(255)
+  created_by_user_id char(36)
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table patients {
+  id char(36) [pk]
+  clinic_id char(36) [not null]
+  full_name varchar(150) [not null]
+  phone varchar(40) [not null]
+  email varchar(255)
+  notes text
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+}
+
+Table bookings {
+  id char(36) [pk]
+  clinic_id char(36) [not null]
+  doctor_id char(36) [not null]
+  patient_id char(36) [not null]
+  booking_reference varchar(32) [not null, unique]
+  booking_date date [not null, note: 'Clinic-local date']
+  start_time time [not null]
+  end_time time [not null]
+  status varchar [not null, default: 'confirmed', note: 'confirmed | arrived | in_session | completed | no_show | cancelled']
+  source varchar [not null, default: 'public', note: 'public | walk_in | admin | ai_assistant']
+  visit_notes text
+  cancellation_reason varchar(255)
+  cancelled_at datetime
+  rescheduled_from_id char(36) [note: 'Self-FK when rescheduled']
+  idempotency_key varchar(64) [unique]
+  created_by_user_id char(36) [note: 'Staff creator; NULL for public']
+  created_at datetime [not null]
+  updated_at datetime [not null]
+
+  Note: 'Double-booking guard: generated active_slot_key unique when status <> cancelled'
+}
+
+Table invoices {
+  id char(36) [pk]
+  clinic_id char(36) [not null]
+  booking_id char(36) [not null, unique]
+  doctor_id char(36) [not null]
+  patient_id char(36) [not null]
+  invoice_number varchar(40) [not null]
+  consultation_fee decimal(10,2) [not null]
+  additional_charges decimal(10,2) [not null, default: 0]
+  additional_charges_note varchar(255)
+  total_amount decimal(10,2) [not null]
+  currency varchar(10) [not null]
+  payment_status varchar [not null, default: 'unpaid', note: 'unpaid | paid | refunded']
+  payment_method varchar [note: 'cash | card | bank_transfer']
+  paid_at datetime
+  issued_by_user_id char(36)
+  created_at datetime [not null]
+  updated_at datetime [not null]
+
+  indexes {
+    (clinic_id, invoice_number) [unique]
+  }
+}
+
+Table doctor_attendances {
+  id char(36) [pk]
+  clinic_id char(36) [not null]
+  doctor_id char(36) [not null]
+  attendance_date date [not null]
+  check_in_at datetime
+  check_out_at datetime
+  check_in_lat decimal(10,7)
+  check_in_lng decimal(10,7)
+  check_in_distance_meters int
+  check_out_lat decimal(10,7)
+  check_out_lng decimal(10,7)
+  check_out_distance_meters int
+  geofence_verified boolean [not null, default: false]
+  status varchar [not null, default: 'present', note: 'present | late | absent']
+  is_manual_override boolean [not null, default: false]
+  override_reason varchar(255)
+  overridden_by_user_id char(36)
+  created_at datetime [not null]
+  updated_at datetime [not null]
+
+  indexes {
+    (doctor_id, attendance_date) [unique]
+  }
+}
+
+Table otp_verifications {
+  id char(36) [pk]
+  clinic_id char(36) [not null]
+  contact varchar(255) [not null]
+  code_hash varchar(255) [not null]
+  purpose varchar [not null, default: 'booking_lookup']
+  expires_at datetime [not null]
+  verified_at datetime
+  attempts tinyint [not null, default: 0]
+  created_at datetime [not null]
+}
+
+Table audit_logs {
+  id char(36) [pk]
+  clinic_id char(36) [note: 'Nullable for platform-level actions']
+  actor_user_id char(36)
+  actor_role varchar(32) [not null]
+  action varchar(100) [not null]
+  entity_type varchar(64) [not null]
+  entity_id char(36) [not null]
+  metadata json
+  ip_address varchar(45)
+  created_at datetime [not null]
+}
+
+Table notifications {
+  id char(36) [pk]
+  clinic_id char(36) [not null]
+  booking_id char(36) [not null]
+  recipient varchar(255) [not null]
+  channel varchar [not null, note: 'email | sms']
+  type varchar [not null, note: 'confirmation | cancellation | reschedule | reminder']
+  status varchar [not null, default: 'pending', note: 'pending | sent | failed']
+  sent_at datetime
+  error_message varchar(255)
+  created_at datetime [not null]
+}
+
+Table refresh_tokens {
+  id char(36) [pk]
+  user_id char(36) [not null]
+  family_id char(36) [not null, note: 'Shared per login; reuse detection']
+  token_hash varchar(64) [not null, unique, note: 'SHA-256']
+  expires_at datetime [not null]
+  revoked_at datetime
+  created_at datetime [not null]
+}
+
+// --- Relationships ---
+
+Ref: users.clinic_id > clinics.id
+Ref: departments.clinic_id > clinics.id
+Ref: doctors.clinic_id > clinics.id
+Ref: doctors.user_id - users.id // 1:1 optional portal login
+Ref: doctors.department_id > departments.id
+
+Ref: doctor_schedules.clinic_id > clinics.id
+Ref: doctor_schedules.doctor_id > doctors.id
+
+Ref: doctor_schedule_overrides.clinic_id > clinics.id
+Ref: doctor_schedule_overrides.doctor_id > doctors.id
+Ref: doctor_schedule_overrides.created_by_user_id > users.id
+
+Ref: patients.clinic_id > clinics.id
+
+Ref: bookings.clinic_id > clinics.id
+Ref: bookings.doctor_id > doctors.id
+Ref: bookings.patient_id > patients.id
+Ref: bookings.created_by_user_id > users.id
+Ref: bookings.rescheduled_from_id > bookings.id
+
+Ref: invoices.clinic_id > clinics.id
+Ref: invoices.booking_id - bookings.id // 1:1
+Ref: invoices.doctor_id > doctors.id
+Ref: invoices.patient_id > patients.id
+Ref: invoices.issued_by_user_id > users.id
+
+Ref: doctor_attendances.clinic_id > clinics.id
+Ref: doctor_attendances.doctor_id > doctors.id
+Ref: doctor_attendances.overridden_by_user_id > users.id
+
+Ref: otp_verifications.clinic_id > clinics.id
+
+Ref: audit_logs.clinic_id > clinics.id
+Ref: audit_logs.actor_user_id > users.id
+
+Ref: notifications.clinic_id > clinics.id
+Ref: notifications.booking_id > bookings.id
+
+Ref: refresh_tokens.user_id > users.id
+
+// --- Sample rows (UK demo flavour) ---
+
+Records clinics(id, name, slug, status, timezone, currency) {
+  'c1', 'City Health Clinic', 'city-clinic', 'active', 'Europe/London', 'GBP'
+  'c2', 'Edinburgh Wellness Centre', 'edinburgh-wellness', 'demo', 'Europe/London', 'GBP'
+  'c3', 'Manchester Road Clinic', 'manchester-road', 'blocked', 'Europe/London', 'GBP'
+}
+
+Records users(id, clinic_id, full_name, email, role) {
+  'u0', null, 'MediSlot Super Admin', 'superadmin@medislot.com', 'super_admin'
+  'u1', 'c1', 'Claire Hughes', 'admin@city-clinic.demo', 'clinic_admin'
+  'u2', 'c1', 'Dr. Emily Watson', 'emily@city-clinic.demo', 'doctor'
+  'u3', 'c1', 'Dr. James Patel', 'james@city-clinic.demo', 'doctor'
+}
+
+Records departments(id, clinic_id, name) {
+  'd1', 'c1', 'General Practice'
+  'd2', 'c1', 'Cardiology'
+}
+
+Records doctors(id, clinic_id, user_id, department_id, full_name, slug, specialty, consultation_fee) {
+  'doc1', 'c1', 'u2', 'd1', 'Dr. Emily Watson', 'dr-emily-watson', 'General Practitioner', 65.00
+  'doc2', 'c1', 'u3', 'd2', 'Dr. James Patel', 'dr-james-patel', 'Consultant Cardiologist', 180.00
+}
+
+Records patients(id, clinic_id, full_name, phone) {
+  'p1', 'c1', 'Sarah Thompson', '+447700900001'
+  'p2', 'c1', 'James O\'Brien', '+447700900002'
+  'p3', 'c1', 'Priya Shah', '+447700900003'
+}
+
+Records bookings(id, clinic_id, doctor_id, patient_id, booking_reference, booking_date, start_time, status, source) {
+  'b1', 'c1', 'doc1', 'p1', 'MS-DEMO-0001', '2026-12-05', '09:00:00', 'completed', 'public'
+  'b2', 'c1', 'doc1', 'p3', 'MS-DEMO-0003', '2026-12-07', '10:00:00', 'confirmed', 'public'
+  'b3', 'c1', 'doc2', 'p2', 'MS-DEMO-0002', '2026-12-06', '10:00:00', 'completed', 'admin'
+}
+
+Records invoices(id, clinic_id, booking_id, doctor_id, patient_id, invoice_number, total_amount, currency, payment_status) {
+  'i1', 'c1', 'b1', 'doc1', 'p1', 'INV-DEMO-0001', 65.00, 'GBP', 'paid'
+  'i2', 'c1', 'b3', 'doc2', 'p2', 'INV-DEMO-0002', 180.00, 'GBP', 'unpaid'
+}

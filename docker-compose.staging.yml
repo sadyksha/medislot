@@ -1,0 +1,128 @@
+# Staging / demo — full stack (MySQL + API + Web).
+# After `up`, the API waits for MySQL, seeds Super Admin + full demo data
+# (clinic, doctors, schedules, bookings, invoices, attendance), then serves
+# traffic; nginx proxies /api to the API.
+#
+#   docker compose -f docker-compose.staging.yml up -d --build
+#   docker compose -f docker-compose.staging.yml down
+
+name: medislot-staging
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: medislot-mysql-staging
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: ${DB_NAME:-medislot}
+      MYSQL_USER: ${DB_USERNAME:-medislot}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-medislot}
+    ports:
+      # Host port separate from docker-compose.dev.yml (3306) so both can run
+      - "${STAGING_DB_PORT:-3307}:3306"
+    volumes:
+      - medislot_mysql_staging_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - medislot
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: medislot-api:staging
+    container_name: medislot-api-staging
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-3001}:3001"
+    environment:
+      SERVER_PORT: 3001
+      NODE_ENV: ${NODE_ENV:-production}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080,http://127.0.0.1:8080}
+      JWT_SECRET: ${JWT_SECRET:-medislot-dev-jwt-secret-change-in-production}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      JWT_REFRESH_EXPIRES_IN_DAYS: ${JWT_REFRESH_EXPIRES_IN_DAYS:-7}
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USERNAME: ${DB_USERNAME:-medislot}
+      DB_PASSWORD: ${DB_PASSWORD:-medislot}
+      DB_NAME: ${DB_NAME:-medislot}
+      DB_SYNCHRONIZE: ${DB_SYNCHRONIZE:-true}
+      DB_LOGGING: ${DB_LOGGING:-false}
+      SUPER_ADMIN_NAME: ${SUPER_ADMIN_NAME:-MediSlot Super Admin}
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-superadmin@medislot.com}
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-ChangeMe123!}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_DEFAULT_PER_MINUTE: ${RATE_LIMIT_DEFAULT_PER_MINUTE:-300}
+      SMTP_HOST: ${SMTP_HOST:-in-v3.mailjet.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      MAILJET_API_KEY: ${MAILJET_API_KEY:-}
+      MAILJET_SECRET_KEY: ${MAILJET_SECRET_KEY:-}
+      SMTP_FROM: ${SMTP_FROM:-support@medislot.com}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-MediSlot}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+      RUN_SEED: ${RUN_SEED:-true}
+      RUN_DEMO_SEED: ${RUN_DEMO_SEED:-true}
+      DEMO_CLINIC_SLUG: ${DEMO_CLINIC_SLUG:-city-clinic}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-DemoPass123!}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://127.0.0.1:3001/api/docs',(r)=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+    networks:
+      - medislot
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: medislot-web:staging
+    container_name: medislot-web-staging
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1/ >/dev/null || exit 1",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - medislot
+
+networks:
+  medislot:
+    driver: bridge
+
+volumes:
+  medislot_mysql_staging_data:

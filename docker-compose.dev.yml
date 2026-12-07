@@ -1,0 +1,36 @@
+# Local development — MySQL only.
+# Use with host-run API/web: pnpm db:up && pnpm dev
+#
+#   docker compose -f docker-compose.dev.yml up -d
+#   docker compose -f docker-compose.dev.yml down
+
+name: medislot-dev
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: medislot-mysql-dev
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: ${DB_NAME:-medislot}
+      MYSQL_USER: ${DB_USERNAME:-medislot}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-medislot}
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - medislot_mysql_dev_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  medislot_mysql_dev_data:
